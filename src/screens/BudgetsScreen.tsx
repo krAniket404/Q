@@ -104,7 +104,7 @@ function createStyles(C: Theme) {
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.8)',
-    justify: 'flex-end',
+    justifyContent: 'flex-end',
   },
   modalContent: {
     backgroundColor: C.glassStrong,
@@ -120,7 +120,7 @@ function createStyles(C: Theme) {
   },
   modalHeader: {
     flexDirection: 'row',
-    justify: 'space-between',
+    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 24,
     marginBottom: 20,
@@ -140,7 +140,7 @@ function createStyles(C: Theme) {
   // closeButton style removed - using Icon component now
   modalTxnRow: {
     flexDirection: 'row',
-    justify: 'space-between',
+    justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 16,
     borderBottomWidth: 1,

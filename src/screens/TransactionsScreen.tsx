@@ -6,6 +6,7 @@ import { TypeScale } from '../theme/tokens';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Modal, SectionList } from 'react-native';
 import { ParsedTransaction } from '../lib/smsParser';
 import { UserBehaviorModel, UserLabel } from '../lib/personalization';
+import { detectAnomaly } from '../lib/anomalyDetector';
 import { Typography } from '../theme/typography';
 import { Theme, THEMES } from '../theme/themes';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
