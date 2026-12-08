@@ -1,4 +1,4 @@
-import { Intent } from '../../../src/coach/types';
+import { Intent } from '../../src/coach/types';
 // A second set, written BEFORE tuning the classifier and scored only once afterwards.
 export const FINAL_TEST: [Intent, string][] = [
   ['total_spend', 'how much have I put into cabs'], ['total_spend', 'my spending on delivery in august?'], ['total_spend', 'what did I shell out on shopping this month'], ['total_spend', 'show total expenses for last 14 days'], ['total_spend', 'amount spent at starbucks'], ['total_spend', 'how much do I spend at weekends'], ["total_spend", "what's my total this week"], ['total_spend', 'money gone on health last month'],

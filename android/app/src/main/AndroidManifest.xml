@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Note: BIND_NOTIFICATION_LISTENER_SERVICE is required in the <service> tag below, 
          but it's good practice to keep it out of <uses-permission> to avoid Play Store rejection -->
 
@@ -69,6 +71,16 @@
 
         <!-- Daily Reminder Receiver -->
         <receiver android:name=".DailyReminderReceiver" android:enabled="true" android:exported="false" />
+
+        <!-- Q notification engine -->
+        <receiver android:name=".QNotificationReceiver" android:enabled="true" android:exported="false" />
+        <receiver android:name=".QNotificationActionReceiver" android:enabled="true" android:exported="false" />
+        <receiver android:name=".QBootReceiver" android:enabled="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 </manifest>

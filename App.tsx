@@ -1,5 +1,6 @@
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import FloatingTabBar, { TabId, onTabBarScroll } from './src/components/FloatingTabBar';
+import { runCycle, replanNow, ensurePermissionOnce } from './src/notifications/NotificationService';
 import Reveal from './src/components/Reveal';
 import HomeHeader from './src/components/home/HomeHeader';
 import SmartTrackingBanner from './src/components/home/SmartTrackingBanner';
@@ -23,7 +24,7 @@ import CircularScoreCard from './src/components/CircularScoreCard';
 import PremiumChart from './src/components/PremiumChart';
 import auth from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
-import { runInBatches, getFirebaseAuth, getFirebaseFirestore, getServerTimestamp, signOutUser } from './src/lib/firebase';
+import { runInBatches, getFirebaseAuth, getFirebaseFirestore, getServerTimestamp } from './src/lib/firebase';
 import AuthScreen from './src/screens/AuthScreen';
 import { getScoreColor as getDynamicScoreColor } from './src/theme/scoreColor';
 import PaywallScreen from './src/screens/PaywallScreen';
@@ -36,10 +37,6 @@ import WellnessCard from './src/components/WellnessCard';
 import MonthlyWrapModal from './src/components/MonthlyWrapModal';
 import { supabase } from './src/lib/supabase';
 import { THEMES, Theme } from './src/theme/themes';
-import { defaultPrefs, NotificationPrefs, sanitizePrefs } from './src/ml/notificationPrefs';
-import { FeedbackState, recordOutcome, Outcome } from './src/ml/feedback';
-import { buildRiskProfile } from './src/ml/riskProfile';
-import { planNotifications, NotificationAction } from './src/ml/notificationPlanner';
 
 const { SmsModule } = NativeModules;
 const STORAGE_KEY = 'centiq_state_v1';
@@ -90,12 +87,8 @@ export default function App() {
   const [merchantMap, setMerchantMap] = useState<{[key: string]: string}>({});
   const [currentThemeId, setCurrentThemeId] = useState('q');
   const [isBiometricEnabled, setIsBiometricEnabled] = useState(false);
-  const [isScreenSecure, setIsScreenSecure] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
-  const appStateRef = useRef(AppState.currentState);
-  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(defaultPrefs());
-  const [feedbackState, setFeedbackState] = useState<FeedbackState>({});
 
   const theme = THEMES[currentThemeId] || THEMES.q;
   const C = theme; // Backward compatibility for existing UI
@@ -228,44 +221,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (SmsModule && typeof SmsModule.setScreenSecurity === 'function') {
-      SmsModule.setScreenSecurity(isBiometricEnabled || isScreenSecure);
-    }
-  }, [isBiometricEnabled, isScreenSecure]);
-
-  useEffect(() => {
     if (isBiometricEnabled && isLoaded) {
       setIsLocked(true);
       handleBiometricUnlock();
     }
   }, [isBiometricEnabled, isLoaded]);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (appStateRef.current.match(/inactive|background/) && nextState === 'active') {
-        if (isBiometricEnabled && isLoaded) {
-          setIsLocked(true);
-          handleBiometricUnlock();
-        }
-      }
-      appStateRef.current = nextState;
-    });
-    return () => sub.remove();
-  }, [isBiometricEnabled, isLoaded]);
-
-  const handleAuthSuccess = (user: any) => {
-    setSession(user);
-    setIsLoaded(true);
-    if (user?.uid && user.uid !== 'guest_user') {
-      pullFromCloud(user.uid);
-      fetchMLFromSupabase(user.uid);
-    }
-  };
-
-  const handleSignOut = async () => {
-    await signOutUser();
-    setSession(null);
-  };
 
   const handleBiometricUnlock = async () => {
     try {
@@ -530,6 +490,23 @@ export default function App() {
     return { knownSubscriptions: knownSubs, repetitivePayments: repetitivePays, leaks, totalSubsCost, totalRepetitiveCost };
   }, [transactions, worthItTxnIds]);
 
+  // Smart alerts: learn from taps, re-plan the next 7 days, and (once) ask for permission when there is something to send.
+  useEffect(() => {
+    if (!Array.isArray(transactions) || transactions.length === 0) return;
+    runCycle({
+      transactions,
+      labeledTxnIds,
+      worthItTxnIds,
+      recurring: [...((recurringCharges as any).knownSubscriptions || []), ...((recurringCharges as any).repetitivePayments || [])],
+    }).then(plan => ensurePermissionOnce(plan)).catch(() => {});
+  }, [transactions, labeledTxnIds, worthItTxnIds, recurringCharges]);
+
+  // Taps on notification buttons happen while the app is closed; pick them up when it comes back.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') replanNow().catch(() => {}); });
+    return () => sub.remove();
+  }, []);
+
   const behavioralProfile = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0) {
       return { persona: { name: 'The Balanced Spender', desc: 'You have a healthy mix of discipline and spontaneity.', icon: 'scale-balance', color: C.accent }, heatmap: [] };
@@ -783,9 +760,6 @@ export default function App() {
       if (parsed.merchantMap) setMerchantMap(parsed.merchantMap);
       if (parsed.currentThemeId) setCurrentThemeId(parsed.currentThemeId);
       if (parsed.isBiometricEnabled) setIsBiometricEnabled(parsed.isBiometricEnabled);
-      if (typeof parsed.isScreenSecure === 'boolean') setIsScreenSecure(parsed.isScreenSecure);
-      if (parsed.notificationPrefs) setNotificationPrefs(sanitizePrefs(parsed.notificationPrefs));
-      if (parsed.feedbackState) setFeedbackState(parsed.feedbackState);
 
       if (Array.isArray(parsed.transactions)) {
         const hydratedTxns = parsed.transactions.map((t: any) => ({
@@ -821,22 +795,8 @@ export default function App() {
       merchantMap: overrides.merchantMap ?? merchantMap,
       currentThemeId: overrides.currentThemeId ?? currentThemeId,
       isBiometricEnabled: overrides.isBiometricEnabled ?? isBiometricEnabled,
-      isScreenSecure: overrides.isScreenSecure ?? isScreenSecure,
-      notificationPrefs: overrides.notificationPrefs ?? notificationPrefs,
-      feedbackState: overrides.feedbackState ?? feedbackState,
     };
     try { await SmsModule.saveData(STORAGE_KEY, JSON.stringify(payload)); } catch (e) {}
-  };
-
-  const handleNotificationAction = (action: NotificationAction, key: string) => {
-    let outcome: Outcome = 'opened';
-    if (action === 'hold_24h') outcome = 'acted';
-    else if (action === 'snooze') outcome = 'snoozed';
-    else if (action === 'not_helpful') outcome = 'not_helpful';
-
-    const updatedFeedback = recordOutcome(feedbackState, key, outcome, Date.now());
-    setFeedbackState(updatedFeedback);
-    saveState({ feedbackState: updatedFeedback });
   };
 
   const resetAppData = async () => {
@@ -1517,14 +1477,14 @@ export default function App() {
           <Icon name="lightning-bolt" size={40} color={theme.accent} />
         </View>
         <ActivityIndicator color={theme.accent} size="large" />
-        <Text style={{ color: theme.textPrimary, fontSize: 18, fontWeight: '800', marginTop: 24 }}>Waking up Q</Text>
+        <Text style={{ color: theme.textPrimary, fontSize: 18, fontWeight: '800', marginTop: 24 }}>Waking up CentiQ</Text>
         <Text style={{ color: theme.textSecondary, fontSize: 13, marginTop: 8 }}>Preparing your behavioral profile...</Text>
       </View>
     );
   }
 
   if (!session) {
-    return <AuthScreen onAuthSuccess={handleAuthSuccess} />;
+    return <AuthScreen />;
   }
 
   if (!hasPermission) {
@@ -1560,7 +1520,7 @@ export default function App() {
             <View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: `${theme.accent}15`, justifyContent: 'center', alignItems: 'center', marginBottom: 30 }}>
                 <Icon name="fingerprint" size={48} color={theme.accent} />
             </View>
-            <Text style={{ color: theme.textPrimary, fontSize: 24, fontWeight: '800', marginBottom: 12, textAlign: 'center' }}>Q is Locked</Text>
+            <Text style={{ color: theme.textPrimary, fontSize: 24, fontWeight: '800', marginBottom: 12, textAlign: 'center' }}>CentiQ is Locked</Text>
             <Text style={{ color: theme.textSecondary, fontSize: 14, textAlign: 'center', marginBottom: 40, lineHeight: 20 }}>Please authenticate using your device biometric or PIN to access your profile.</Text>
 
             <TouchableOpacity
@@ -1642,13 +1602,7 @@ export default function App() {
               )}
 
               <Reveal index={3}>
-                <QNoticed
-                  transactions={transactions}
-                  theme={theme}
-                  onExplore={() => setShowWowModal(true)}
-                  worthItTxnIds={worthItTxnIds}
-                  onAction={handleNotificationAction}
-                />
+                <QNoticed transactions={transactions} theme={theme} onExplore={() => setShowWowModal(true)} />
               </Reveal>
 
               {/* Financial Persona Card */}
@@ -2209,12 +2163,7 @@ export default function App() {
           setTheme={(id) => { setCurrentThemeId(id); saveState({ currentThemeId: id }); }}
           isBiometricEnabled={isBiometricEnabled}
           setIsBiometricEnabled={(v) => { setIsBiometricEnabled(v); saveState({ isBiometricEnabled: v }); }}
-          isScreenSecure={isScreenSecure}
-          setIsScreenSecure={(v) => { setIsScreenSecure(v); saveState({ isScreenSecure: v }); }}
           theme={theme}
-          notificationPrefs={notificationPrefs}
-          setNotificationPrefs={(prefs) => { setNotificationPrefs(prefs); saveState({ notificationPrefs: prefs }); }}
-          onSignOut={handleSignOut}
         />
       )}
 

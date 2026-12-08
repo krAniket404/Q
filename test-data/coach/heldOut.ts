@@ -1,4 +1,4 @@
-import { Intent } from '../../../src/coach/types';
+import { Intent } from '../../src/coach/types';
 // Written separately from the training examples, in different words, to measure generalisation.
 export const HELD_OUT: [Intent, string][] = [
   ['total_spend', "what's the damage this month"], ['total_spend', 'how much cash have I burned on food'], ['total_spend', 'tell me how much I spent at zomato in september'], ['total_spend', 'spending on cabs last week?'], ['total_spend', 'how much did all my shopping cost me'], ['total_spend', 'what have I spent today'], ['total_spend', 'give me my total spend for the past 7 days'], ['total_spend', 'money I put into groceries this month'], ['total_spend', 'how much did I fork out for entertainment'], ['total_spend', 'what did I spend yesterday'],

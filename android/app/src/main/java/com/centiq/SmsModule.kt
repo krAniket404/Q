@@ -159,7 +159,7 @@ class SmsModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaMod
     @ReactMethod
     fun setScreenSecurity(enable: Boolean, promise: Promise) {
         try {
-            val activity = currentActivity
+            val activity = getCurrentActivity()
             if (activity != null) {
                 activity.runOnUiThread {
                     if (enable) {
