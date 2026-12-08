@@ -158,3 +158,11 @@ export async function scheduleTestIn(minutes: number, d: Deps = defaultDeps()): 
   const at = d.now().getTime() + minutes * 60000;
   try { return await d.native.scheduleAt(`test:${at}`, at, 'Your spending hours start soon', 'This is how a real heads-up looks. Try the buttons below.', 'risk_window', 'test', 'You asked Q to send a test.'); } catch { return false; }
 }
+
+/** On log out: forget the last user's data and cancel everything scheduled for them. */
+export async function clearNotificationState(d: Deps = defaultDeps()): Promise<void> {
+  lastInput = null;
+  try { await d.native?.cancelAll(); } catch { /* nothing scheduled */ }
+  await d.storage.save(KEYS.plan, '[]');
+  await d.storage.save(KEYS.feedback, '{}');
+}

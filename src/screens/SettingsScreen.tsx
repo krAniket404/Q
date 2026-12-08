@@ -17,11 +17,13 @@ interface Props {
   isBiometricEnabled: boolean;
   setIsBiometricEnabled: (v: boolean) => void;
   theme: Theme;
+  accountEmail?: string | null;
+  onLogout?: () => void;
 }
 
 export default function SettingsScreen({
   mode, setMode, resetAppData, userLabels, pinnedFeatures, togglePin,
-  currentThemeId, setTheme, isBiometricEnabled, setIsBiometricEnabled, theme
+  currentThemeId, setTheme, isBiometricEnabled, setIsBiometricEnabled, theme, accountEmail, onLogout
 }: Props) {
   const [showNotifications, setShowNotifications] = React.useState(false);
   const C = theme;
@@ -92,6 +94,26 @@ export default function SettingsScreen({
           </View>
         </View>
       </View>
+
+      {/* Account */}
+      {accountEmail && onLogout ? (
+        <View style={[styles.glassCard, { padding: 20, marginBottom: 16, borderColor: C.border }]}>
+          <Text style={{ color: C.textSecondary, fontSize: 13, marginBottom: 4 }}>Signed in as</Text>
+          <Text style={{ color: C.textPrimary, fontSize: 17, fontWeight: '700' }} accessibilityLabel={`Signed in as ${accountEmail}`}>{accountEmail}</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Log out"
+            activeOpacity={0.7}
+            onPress={() => Alert.alert(
+              'Log out?',
+              'This phone will forget your data and stop sending alerts. Your transactions and labels stay in your account and come back when you log in again. Settings kept only on this phone, such as streak habits, are cleared.',
+              [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: onLogout }]
+            )}
+            style={{ minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginTop: 16 }}>
+            <Text style={{ color: C.textPrimary, fontSize: 15, fontWeight: '700' }}>Log out</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Notifications */}
       <TouchableOpacity

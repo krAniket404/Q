@@ -1,6 +1,7 @@
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import FloatingTabBar, { TabId, onTabBarScroll } from './src/components/FloatingTabBar';
-import { runCycle, replanNow, ensurePermissionOnce } from './src/notifications/NotificationService';
+import { runCycle, replanNow, ensurePermissionOnce, clearNotificationState } from './src/notifications/NotificationService';
+import { signOutEverywhere } from './src/lib/auth';
 import Reveal from './src/components/Reveal';
 import HomeHeader from './src/components/home/HomeHeader';
 import SmartTrackingBanner from './src/components/home/SmartTrackingBanner';
@@ -206,6 +207,9 @@ export default function App() {
             setSession(user);
             await pullFromCloud(user.uid);
             await fetchMLFromSupabase(user.uid);
+          } else {
+            // Signed out of Firebase: stay signed in only if a Supabase session is still active.
+            try { const { data } = await supabase.auth.getSession(); if (!data?.session) { setSession(null); } } catch (e) { setSession(null); }
           }
           setIsLoaded(true);
           clearTimeout(timer);
@@ -806,6 +810,14 @@ export default function App() {
       setLabeledTxnIds([]); setWorthItTxnIds([]);
       setScores({ discipline: 0, impulse: 0, volatility: 0, wellness: 0, savingsRate: 0 });
     } catch (e) {}
+  };
+
+  // Log out: leave both account systems, clear this phone's data so the next person never sees it, stop alerts.
+  const handleLogout = async () => {
+    await signOutEverywhere();
+    await clearNotificationState().catch(() => {});
+    await resetAppData();
+    setSession(null);
   };
 
   const checkPermission = async (saved?: any) => {
@@ -2156,6 +2168,8 @@ export default function App() {
           mode={mode}
           setMode={(m) => { setMode(m); saveState({ mode: m }); }}
           resetAppData={resetAppData}
+          accountEmail={(session as any)?.email ?? null}
+          onLogout={handleLogout}
           userLabels={userLabels}
           pinnedFeatures={pinnedFeatures}
           togglePin={togglePin}
