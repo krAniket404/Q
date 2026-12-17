@@ -100,10 +100,10 @@ test('Settings has a Notifications row that opens this screen', async () => {
   let r: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => { r = ReactTestRenderer.create(<SettingsScreen {...props} />); await Promise.resolve(); });
   expect(allText(r!)).toContain('Heads-ups before your biggest spending hours');
-  expect(r!.root.findByType(Modal).props.visible).toBe(false);
+  expect(r!.root.findAllByType(Modal)[0].props.visible).toBe(false);
   await ReactTestRenderer.act(async () => { byLabel(r!, 'Notification settings').props.onPress(); await Promise.resolve(); });
   await flush(100);
-  expect(r!.root.findByType(Modal).props.visible).toBe(true);
+  expect(r!.root.findAllByType(Modal)[0].props.visible).toBe(true);
   expect(allText(r!)).toContain('Smart alerts');
   await ReactTestRenderer.act(() => r!.unmount());
 });

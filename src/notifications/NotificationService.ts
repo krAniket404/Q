@@ -3,6 +3,7 @@ import { ParsedTransaction } from '../lib/smsParser';
 import { RecurringCharge } from '../lib/behavioralEngine';
 import { buildRiskProfile } from '../ml/riskProfile';
 import { liveRisk } from '../ml/signals';
+import { syncRiskWindows } from '../lib/blockerNative';
 import { BudgetStatus, PlannedNotification, detectPayday, planNotifications } from '../ml/notificationPlanner';
 import { NotificationPrefs, sanitizePrefs } from '../ml/notificationPrefs';
 import { FeedbackState, Outcome, recordOutcome, recordShown } from '../ml/feedback';
@@ -99,6 +100,7 @@ async function cycleOnce(input: CycleInput, d: Deps): Promise<PlannedNotificatio
   (input.labeledTxnIds || []).forEach(id => { labels[id] = (input.worthItTxnIds || []).includes(id) ? 'worth_it' : 'impulse'; });
   const payday = detectPayday(input.transactions);
   const profile = buildRiskProfile(input.transactions, { now, labels, paydayDay: payday ? payday.day : null });
+  syncRiskWindows(profile.windows).catch(() => undefined);
   const limits = parse<{ [c: string]: number }>(await d.storage.load(KEYS.budgets), {});
   const weekAgo = now.getTime() - 7 * 86400000;
   const weekTotal = (input.transactions || []).filter(t => t.type === 'debit' && new Date(t.date as any).getTime() >= weekAgo).reduce((s, t) => s + t.amount, 0);

@@ -10,6 +10,7 @@ class QBootReceiver : BroadcastReceiver() {
         val a = intent.action
         if (a == Intent.ACTION_BOOT_COMPLETED || a == Intent.ACTION_MY_PACKAGE_REPLACED) {
             QNotifications.restoreAll(context)
+            try { Blocker.sync(context) } catch (e: Exception) { /* the blocker restarts when the app is next opened */ }
         }
     }
 }

@@ -537,9 +537,16 @@ export default function App() {
     return { persona, heatmap: days };
   }, [scores, transactions, avgAmount, recurringCharges]);
 
+  const monthlySpendTotal = useMemo(() => {
+    const now = new Date();
+    return transactions
+      .filter(t => t.type === 'debit' && t.date.getMonth() === now.getMonth() && t.date.getFullYear() === now.getFullYear())
+      .reduce((sum, t) => sum + t.amount, 0);
+  }, [transactions]);
+
   const behaviorFeed = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0) return [];
-    const insights: { icon: string; title: string; text: string; color: string }[] = [];
+    const insights: { icon: string; title: string; text: string; color: string; type?: string; value?: number }[] = [];
     const debitTxns = transactions.filter(t => t.type === 'debit');
     const weekendTxns = debitTxns.filter(t => t.date.getDay() === 0 || t.date.getDay() === 6);
     const weekendSpend = weekendTxns.reduce((a, b) => a + b.amount, 0);
@@ -685,13 +692,6 @@ export default function App() {
     });
     return results;
   }, [transactions, activeStreaks]);
-
-  const monthlySpendTotal = useMemo(() => {
-    const now = new Date();
-    return transactions
-      .filter(t => t.type === 'debit' && t.date.getMonth() === now.getMonth() && t.date.getFullYear() === now.getFullYear())
-      .reduce((sum, t) => sum + t.amount, 0);
-  }, [transactions]);
 
   const monthlyWrapData = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0 || !behavioralProfile) {
@@ -1056,7 +1056,7 @@ export default function App() {
           user_id: session.uid,
           txn_features: features,
           is_impulsive: isImpulsive
-        }).then(() => {}).catch(() => {});
+        }).then(() => {}, () => {});
       } catch (e) {}
     }
 
