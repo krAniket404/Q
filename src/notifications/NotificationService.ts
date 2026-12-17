@@ -2,6 +2,7 @@ import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import { ParsedTransaction } from '../lib/smsParser';
 import { RecurringCharge } from '../lib/behavioralEngine';
 import { buildRiskProfile } from '../ml/riskProfile';
+import { liveRisk } from '../ml/signals';
 import { BudgetStatus, PlannedNotification, detectPayday, planNotifications } from '../ml/notificationPlanner';
 import { NotificationPrefs, sanitizePrefs } from '../ml/notificationPrefs';
 import { FeedbackState, Outcome, recordOutcome, recordShown } from '../ml/feedback';
@@ -96,14 +97,15 @@ async function cycleOnce(input: CycleInput, d: Deps): Promise<PlannedNotificatio
 
   const labels: { [id: string]: 'impulse' | 'worth_it' } = {};
   (input.labeledTxnIds || []).forEach(id => { labels[id] = (input.worthItTxnIds || []).includes(id) ? 'worth_it' : 'impulse'; });
-  const profile = buildRiskProfile(input.transactions, { now, labels });
+  const payday = detectPayday(input.transactions);
+  const profile = buildRiskProfile(input.transactions, { now, labels, paydayDay: payday ? payday.day : null });
   const limits = parse<{ [c: string]: number }>(await d.storage.load(KEYS.budgets), {});
   const weekAgo = now.getTime() - 7 * 86400000;
   const weekTotal = (input.transactions || []).filter(t => t.type === 'debit' && new Date(t.date as any).getTime() >= weekAgo).reduce((s, t) => s + t.amount, 0);
 
   const plan = planNotifications({
     now, profile, prefs, feedback, recurring: input.recurring || [],
-    budgets: budgetStatuses(input.transactions, limits, now), payday: detectPayday(input.transactions),
+    budgets: budgetStatuses(input.transactions, limits, now), payday,
     week: weekTotal > 0 ? { total: weekTotal, topWindow: profile.windows[0]?.label } : null,
   });
 
@@ -165,4 +167,29 @@ export async function clearNotificationState(d: Deps = defaultDeps()): Promise<v
   try { await d.native?.cancelAll(); } catch { /* nothing scheduled */ }
   await d.storage.save(KEYS.plan, '[]');
   await d.storage.save(KEYS.feedback, '{}');
+}
+
+/**
+ * Called right after a new purchase is recorded. If this moment is high-risk for the user (their busy hour, early in the
+ * month, a second purchase in a row, spending ahead of pace), shows one short, calm nudge. Quiet if alerts are off,
+ * in quiet hours, or the profile is still learning. At most one per two hours.
+ */
+let lastLiveNudge = 0;
+export async function maybeLiveNudge(transactions: ParsedTransaction[], labels: { [id: string]: 'impulse' | 'worth_it' } = {}, d: Deps = defaultDeps()): Promise<boolean> {
+  if (!d.native) { return false; }
+  const now = d.now();
+  if (now.getTime() - lastLiveNudge < 2 * 3600000) { return false; }
+  const prefs = await loadPrefs(d);
+  if (!prefs.enabled || !prefs.kinds.risk_window || prefs.maxPerDay === 0) { return false; }
+  if (prefs.snoozeUntil && now.getTime() < prefs.snoozeUntil) { return false; }
+  const h = now.getHours();
+  const { startHour, endHour } = prefs.quiet;
+  if (startHour > endHour ? (h >= startHour || h < endHour) : (h >= startHour && h < endHour)) { return false; }
+  const payday = detectPayday(transactions);
+  const profile = buildRiskProfile(transactions, { now, labels, paydayDay: payday ? payday.day : null });
+  if (profile.coldStart) { return false; }
+  const r = liveRisk(profile, transactions, now);
+  if (r.level !== 'high' || r.reasons.length === 0) { return false; }
+  lastLiveNudge = now.getTime();
+  try { return await d.native.showNow('A good moment to pause', `${r.reasons[0]} If another purchase is coming, wait 10 minutes and see if you still want it.`); } catch { return false; }
 }

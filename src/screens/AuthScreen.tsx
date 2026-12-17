@@ -1,9 +1,11 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import QCore from '../components/QCore';
 import { Palette, TypeScale } from '../theme/tokens';
 import { Typography } from '../theme/typography';
-import { describeAuthError, sendPasswordReset, signInUser, signUpUser, validateCredentials } from '../lib/auth';
+import { describeAuthError, resendConfirmation, sendPasswordReset, signInUser, signUpUser, validateCredentials } from '../lib/auth';
+
+const RESEND_WAIT = 60;
 
 type Mode = 'login' | 'signup' | 'reset';
 
@@ -15,16 +17,34 @@ export default function AuthScreen() {
   const [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [exists, setExists] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
   const [info, setInfo] = useState('');
+  const [pending, setPending] = useState<string | null>(null);      // email waiting to be confirmed
+  const [unconfirmed, setUnconfirmed] = useState(false);            // log-in refused because the email is not confirmed yet
+  const [wait, setWait] = useState(0);                              // seconds before "resend" works again
   const passwordRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
 
-  const switchTo = (m: Mode) => { setMode(m); setError(null); setInfo(''); setConfirm(''); };
+  useEffect(() => {
+    if (wait <= 0) { return; }
+    const t = setTimeout(() => setWait(w => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const resend = async () => {
+    if (wait > 0 || loading || !email.trim()) { return; }
+    setError(null); setLoading(true);
+    try { await resendConfirmation(email.trim()); setInfo(`We sent a new link to ${email.trim()}. Check spam too.`); setWait(RESEND_WAIT); }
+    catch (e: any) { setError(describeAuthError(e)); }
+    finally { setLoading(false); }
+  };
+
+  const switchTo = (m: Mode) => { setPending(null); setUnconfirmed(false); setMode(m); setError(null); setExists(false); setInfo(''); setConfirm(''); };
 
   const submit = async () => {
     if (loading) { return; }
-    setError(null); setInfo('');
+    setError(null); setInfo(''); setUnconfirmed(false);
     if (mode === 'reset') {
       const problem = validateCredentials(email, 'x');
       if (problem) { setError({ message: problem }); return; }
@@ -41,15 +61,16 @@ export default function AuthScreen() {
       if (mode === 'signup') {
         const result = await signUpUser(email.trim(), password);
         if (result.needsEmailConfirmation) {
-          setInfo(`We sent a confirmation link to ${result.email}. Open it, then come back and log in.`);
-          setMode('login'); setPassword(''); setConfirm('');
+          setPending(result.email); setWait(RESEND_WAIT); setPassword(''); setConfirm('');
         }
         // otherwise the account is signed in already and the app moves on by itself
       } else {
         await signInUser(email.trim(), password);
       }
     } catch (e: any) {
-      setError(describeAuthError(e));
+      const d = describeAuthError(e);
+      setError(d); setExists(mode === 'signup' && d.code === 'auth/email-already-in-use');
+      setUnconfirmed(mode === 'login' && (d.code === 'email_not_confirmed' || /Confirm your email/.test(d.message)));
     } finally {
       setLoading(false);
     }
@@ -58,6 +79,26 @@ export default function AuthScreen() {
   const title = mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : 'Welcome back';
   const sub = mode === 'signup' ? 'Your first 7 days are free.' : mode === 'reset' ? "Enter your email and we'll send a link." : 'Log in to pick up where you left off.';
   const cta = mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Log in';
+
+  if (pending) {
+    return (
+      <KeyboardAvoidingView style={s.wrap}>
+        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+          <View style={s.brand}><QCore state="idle" size={84} /><Text style={s.wordmark} accessibilityRole="header">Q</Text></View>
+          <Text style={s.title}>Check your email</Text>
+          <Text style={s.sub}>{`We sent a link to ${pending}. Open it on this phone and Q will sign you in.`}</Text>
+          {error ? <View style={s.banner} accessibilityRole="alert"><Text style={s.bannerTxt}>{error.message}</Text>{error.code ? <Text style={s.bannerCode}>{`Details: ${error.code}`}</Text> : null}</View> : null}
+          {info ? <View style={[s.banner, s.bannerOk]} accessibilityLiveRegion="polite"><Text style={s.bannerTxt}>{info}</Text></View> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Resend confirmation email" accessibilityState={{ disabled: wait > 0 || loading }} disabled={wait > 0 || loading}
+            onPress={resend} style={[s.cta, (wait > 0 || loading) && { opacity: 0.6 }]}>
+            <Text style={s.ctaTxt}>{wait > 0 ? `Resend email in ${wait}s` : 'Resend email'}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="I have confirmed, log in" onPress={() => { setEmail(pending); switchTo('login'); }} style={s.link}><Text style={s.linkTxt}>I have confirmed, log in</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Use a different email" onPress={() => switchTo('signup')} style={s.link}><Text style={s.linkTxt}>Use a different email</Text></Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -110,6 +151,17 @@ export default function AuthScreen() {
           <View style={s.banner} accessibilityLiveRegion="polite" accessibilityRole="alert">
             <Text style={s.bannerTxt}>{error.message}</Text>
             {error.code && error.code !== 'unknown' ? <Text style={s.bannerCode}>{`Details: ${error.code}`}</Text> : null}
+            {unconfirmed ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Resend confirmation email" onPress={resend} disabled={wait > 0 || loading} style={[s.link, { alignItems: 'flex-start', opacity: wait > 0 ? 0.6 : 1 }]}>
+                <Text style={s.linkTxt}>{wait > 0 ? `Resend email in ${wait}s` : 'Resend confirmation email'}</Text>
+              </Pressable>
+            ) : null}
+            {exists ? (
+              <View style={{ flexDirection: 'row', marginTop: 10 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Log in with this email" onPress={() => switchTo('login')} style={s.link}><Text style={s.linkTxt}>Log in with this email</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Reset password for this email" onPress={() => switchTo('reset')} style={[s.link, { marginLeft: 16 }]}><Text style={s.linkTxt}>Reset password</Text></Pressable>
+              </View>
+            ) : null}
           </View>
         ) : null}
         {info ? <View style={[s.banner, s.bannerOk]} accessibilityLiveRegion="polite"><Text style={s.bannerTxt}>{info}</Text></View> : null}

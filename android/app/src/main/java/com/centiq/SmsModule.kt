@@ -10,25 +10,12 @@ import com.facebook.react.bridge.*
 import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.app.PendingIntent
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
-import android.view.WindowManager
 import androidx.biometric.BiometricPrompt
 import androidx.biometric.BiometricManager
 import androidx.fragment.app.FragmentActivity
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
+import java.util.concurrent.Executor
 
 class SmsModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
-
-    private val KEY_ALIAS = "centiq_master_key"
-    private val ANDROID_KEYSTORE = "AndroidKeyStore"
-    private val CIPHER_TRANSFORMATION = "AES/GCM/NoPadding"
-    private val ENC_PREFIX = "ENC:"
 
     override fun getName(): String = "SmsModule"
 
@@ -43,99 +30,67 @@ class SmsModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaMod
         ReactContextSingleton.reactContext = reactApplicationContext
     }
 
-    private fun getOrCreateSecretKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
-        keyStore.load(null)
-        if (!keyStore.containsAlias(KEY_ALIAS)) {
-            val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-            val keyGenSpec = KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build()
-            keyGenerator.init(keyGenSpec)
-            return keyGenerator.generateKey()
-        }
-        val entry = keyStore.getEntry(KEY_ALIAS, null) as KeyStore.SecretKeyEntry
-        return entry.secretKey
-    }
-
-    private fun encryptData(plainText: String): String {
-        val secretKey = getOrCreateSecretKey()
-        val cipher = Cipher.getInstance(CIPHER_TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-        val iv = cipher.iv
-        val encryptedBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-        val combined = ByteArray(iv.size + encryptedBytes.size)
-        System.arraycopy(iv, 0, combined, 0, iv.size)
-        System.arraycopy(encryptedBytes, 0, combined, iv.size, encryptedBytes.size)
-        return ENC_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
-    }
-
-    private fun decryptData(cipherText: String): String {
-        if (!cipherText.startsWith(ENC_PREFIX)) {
-            // Legacy unencrypted data fallback
-            return cipherText
-        }
-        val rawBase64 = cipherText.substring(ENC_PREFIX.length)
-        val combined = Base64.decode(rawBase64, Base64.NO_WRAP)
-        val ivSize = 12 // GCM Standard IV size
-        if (combined.size <= ivSize) return cipherText
-
-        val iv = ByteArray(ivSize)
-        val encryptedBytes = ByteArray(combined.size - ivSize)
-        System.arraycopy(combined, 0, iv, 0, ivSize)
-        System.arraycopy(combined, ivSize, encryptedBytes, 0, encryptedBytes.size)
-
-        val secretKey = getOrCreateSecretKey()
-        val cipher = Cipher.getInstance(CIPHER_TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(128, iv))
-        val decryptedBytes = cipher.doFinal(encryptedBytes)
-        return String(decryptedBytes, Charsets.UTF_8)
-    }
-
+    /**
+     * Reads the last year of the inbox, but hands the app ONLY messages from bank-style senders that look like a
+     * money movement. One-time passwords, personal chats and offers never leave this function.
+     */
     @ReactMethod
     fun readBankSMS(promise: Promise) {
-        val smsList = Arguments.createArray()
-        val cursor: Cursor? = reactApplicationContext.contentResolver.query(
-            Telephony.Sms.CONTENT_URI,
-            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
-            null, null, Telephony.Sms.DATE + " DESC"
-        )
-
-        cursor?.use {
-            if (it.moveToFirst()) {
-                do {
-                    val address = it.getString(it.getColumnIndexOrThrow(Telephony.Sms.ADDRESS))
-                    val body = it.getString(it.getColumnIndexOrThrow(Telephony.Sms.BODY))
-                    val date = it.getLong(it.getColumnIndexOrThrow(Telephony.Sms.DATE))
-
-                    val smsMap = Arguments.createMap()
-                    smsMap.putString("address", address)
-                    smsMap.putString("body", body)
-                    smsMap.putDouble("date", date.toDouble())
-                    smsList.pushMap(smsMap)
-                } while (it.moveToNext() && smsList.size() < 1000)
-            }
+        if (ContextCompat.checkSelfPermission(reactApplicationContext, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            promise.reject("NO_PERMISSION", "SMS permission has not been granted")
+            return
         }
-        promise.resolve(smsList)
+        try {
+            val smsList = Arguments.createArray()
+            val since = System.currentTimeMillis() - 365L * 24 * 60 * 60 * 1000
+            val cursor: Cursor? = reactApplicationContext.contentResolver.query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                Telephony.Sms.DATE + " >= ?", arrayOf(since.toString()), Telephony.Sms.DATE + " DESC"
+            )
+            var scanned = 0
+            cursor?.use {
+                val iAddr = it.getColumnIndex(Telephony.Sms.ADDRESS)
+                val iBody = it.getColumnIndex(Telephony.Sms.BODY)
+                val iDate = it.getColumnIndex(Telephony.Sms.DATE)
+                if (iAddr >= 0 && iBody >= 0 && iDate >= 0 && it.moveToFirst()) {
+                    do {
+                        scanned++
+                        val address = it.getString(iAddr)
+                        val body = it.getString(iBody)
+                        if (SmsFilter.isTransactionSms(address, body)) {
+                            val m = Arguments.createMap()
+                            m.putString("address", address)
+                            m.putString("body", body)
+                            m.putDouble("date", it.getLong(iDate).toDouble())
+                            smsList.pushMap(m)
+                        }
+                    } while (it.moveToNext() && scanned < 20000 && smsList.size() < 3000)
+                }
+            }
+            promise.resolve(smsList)
+        } catch (e: SecurityException) {
+            promise.reject("NO_PERMISSION", "SMS permission has not been granted", e)
+        } catch (e: Exception) {
+            android.util.Log.e("SmsModule", "readBankSMS failed: ${e.message}")
+            promise.reject("SMS_READ_FAILED", e)
+        }
     }
 
     @ReactMethod
     fun saveData(key: String, value: String, promise: Promise) {
         try {
-            val encryptedValue = encryptData(value)
+            android.util.Log.d("SmsModule", "Saving data for key: $key (length: ${value.length})")
             val prefs = reactApplicationContext.getSharedPreferences("centiq_prefs", Context.MODE_PRIVATE)
-            val success = prefs.edit().putString(key, encryptedValue).commit()
+            val success = prefs.edit().putString(key, value).commit() // Use commit() for immediate write confirmation in debug
             if (success) {
                 promise.resolve(true)
             } else {
-                promise.reject("SAVE_FAILED", "Failed to commit to encrypted storage")
+                android.util.Log.e("SmsModule", "SharedPreferences commit failed for key: $key")
+                promise.reject("SAVE_FAILED", "Failed to commit to SharedPreferences")
             }
         } catch (e: Exception) {
+            android.util.Log.e("SmsModule", "Exception saving data: ${e.message}")
             promise.reject("SAVE_ERROR", e)
         }
     }
@@ -143,37 +98,14 @@ class SmsModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaMod
     @ReactMethod
     fun loadData(key: String, promise: Promise) {
         try {
+            android.util.Log.d("SmsModule", "Loading data for key: $key")
             val prefs = reactApplicationContext.getSharedPreferences("centiq_prefs", Context.MODE_PRIVATE)
-            val rawData = prefs.getString(key, null)
-            if (rawData == null) {
-                promise.resolve(null)
-            } else {
-                val decrypted = decryptData(rawData)
-                promise.resolve(decrypted)
-            }
+            val data = prefs.getString(key, null)
+            android.util.Log.d("SmsModule", "Data loaded for key: $key (found: ${data != null})")
+            promise.resolve(data)
         } catch (e: Exception) {
+            android.util.Log.e("SmsModule", "Exception loading data: ${e.message}")
             promise.reject("LOAD_ERROR", e)
-        }
-    }
-
-    @ReactMethod
-    fun setScreenSecurity(enable: Boolean, promise: Promise) {
-        try {
-            val activity = getCurrentActivity()
-            if (activity != null) {
-                activity.runOnUiThread {
-                    if (enable) {
-                        activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    } else {
-                        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    }
-                    promise.resolve(true)
-                }
-            } else {
-                promise.resolve(false)
-            }
-        } catch (e: Exception) {
-            promise.reject("SECURITY_ERROR", e)
         }
     }
 
@@ -328,10 +260,13 @@ class SmsModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaMod
             })
 
         val promptInfoBuilder = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Q")
+            .setTitle("Unlock CentiQ")
             .setSubtitle("Secure your financial data")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
 
+        // Android API requirement: setNegativeButtonText must NOT be called if DEVICE_CREDENTIAL is allowed.
+        // The system will provide its own "Use PIN/Password" or "Cancel" button.
+        
         val promptInfo = promptInfoBuilder.build()
 
         activity.runOnUiThread {

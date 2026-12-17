@@ -8,13 +8,15 @@ jest.setTimeout(30000);
 jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icon');
 jest.mock('../src/lib/firebase', () => ({ getFirebaseAuth: jest.fn(), getFirebaseFirestore: jest.fn(), getServerTimestamp: jest.fn() }));
 jest.mock('../src/lib/supabase', () => ({ supabase: { auth: {} } }));
-jest.mock('../src/lib/auth', () => ({ ...jest.requireActual('../src/lib/auth'), signInUser: jest.fn(), signUpUser: jest.fn(), sendPasswordReset: jest.fn() }));
+jest.mock('../src/lib/auth', () => ({ ...jest.requireActual('../src/lib/auth'), signInUser: jest.fn(), signUpUser: jest.fn(), sendPasswordReset: jest.fn(), resendConfirmation: jest.fn(), updatePassword: jest.fn() }));
 
 import AuthScreen from '../src/screens/AuthScreen';
 import SettingsScreen from '../src/screens/SettingsScreen';
-import { signInUser, signUpUser, sendPasswordReset } from '../src/lib/auth';
+import { signInUser, signUpUser, sendPasswordReset, resendConfirmation, updatePassword } from '../src/lib/auth';
+import NewPasswordScreen from '../src/screens/NewPasswordScreen';
 import { THEMES } from '../src/theme/themes';
 
+const resendMock = resendConfirmation as jest.Mock, updateMock = updatePassword as jest.Mock;
 const signIn = signInUser as jest.Mock, signUp = signUpUser as jest.Mock, reset = sendPasswordReset as jest.Mock;
 const allText = (r: ReactTestRenderer.ReactTestRenderer) => r.root.findAll(() => true).flatMap(n => n.children.filter(c => typeof c === 'string') as string[]).join(' | ');
 const by = (r: ReactTestRenderer.ReactTestRenderer, label: string) => r.root.findAll(n => n.props.accessibilityLabel === label && (typeof n.props.onPress === 'function' || typeof n.props.onChangeText === 'function'))[0];
@@ -70,11 +72,11 @@ test('sign up asks for a matching password of at least 6 characters', async () =
   expect(signUp).toHaveBeenCalledWith('a@b.com', 'secret1');
   await ReactTestRenderer.act(() => r.unmount());
 });
-test('when a confirmation email is needed, the user is told and sent back to log in', async () => {
+test('when a confirmation email is needed, the user is told to check their email', async () => {
   signUp.mockResolvedValue({ backend: 'supabase', uid: 's', email: 'a@b.com', needsEmailConfirmation: true });
   const r = await open(); await press(r, 'Sign up mode');
   await type(r, 'Email', 'a@b.com'); await type(r, 'Password', 'secret1'); await type(r, 'Confirm password', 'secret1'); await press(r, 'Create account');
-  const t = allText(r); expect(t).toContain('We sent a confirmation link to a@b.com'); expect(t).toContain('Welcome back');
+  const t = allText(r); expect(t).toContain('Check your email'); expect(t).toContain('We sent a link to a@b.com');
   await ReactTestRenderer.act(() => r.unmount());
 });
 test('an existing email is explained', async () => {
@@ -127,12 +129,110 @@ describe('logging out', () => {
     expect(allText(r!)).not.toContain('Signed in as');
     await ReactTestRenderer.act(() => r!.unmount());
   });
-  test('App wiring: logs out of both systems, clears alerts and local data, then shows the sign-in screen', () => {
+  test('App wiring: logs out, clears alerts and local data, then shows the sign-in screen', () => {
     const app = fs.readFileSync(path.join(__dirname, '..', 'App.tsx'), 'utf8');
     const body = app.slice(app.indexOf('const handleLogout'), app.indexOf('const checkPermission'));
     const order = ['signOutEverywhere()', 'clearNotificationState()', 'resetAppData()', 'setSession(null)'].map(s => body.indexOf(s));
     expect(order.every(i => i > 0)).toBe(true); expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(app).toContain('onLogout={handleLogout}'); expect(app).toContain('accountEmail={(session as any)?.email ?? null}');
-    expect(app).toMatch(/Signed out of Firebase/);                              // the Firebase listener now notices a sign-out
+    expect(app).not.toMatch(/react-native-firebase/);                         // Supabase is the only account system
+    expect(app).not.toMatch(/getFirebase/);
   });
 });
+
+describe('App wiring: consent comes before SMS access', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'App.tsx'), 'utf8');
+  test('sign-in, then consent, then the permission screen, in that order', () => {
+    const a = app.indexOf('<AuthScreen />'), b = app.indexOf('<ConsentScreen'), c = app.indexOf('onPress={requestPermission}');
+    expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a); expect(c).toBeGreaterThan(b);
+  });
+  test('denying SMS no longer closes the app', () => {
+    expect(app).not.toMatch(/BackHandler\.exitApp/); expect(app).toContain('setPermissionDenied(true)'); expect(app).toContain('Linking.openSettings');
+  });
+});
+
+describe('email confirmation', () => {
+  // The countdown re-arms itself after every second, so it has to be advanced one second at a time.
+  const tick = async (secs: number) => { for (let i = 0; i < secs; i++) { await ReactTestRenderer.act(async () => { jest.advanceTimersByTime(1000); }); } };
+  const signUpAs = async (r: ReactTestRenderer.ReactTestRenderer) => {
+    await press(r, 'Sign up mode'); await type(r, 'Email', 'new@b.com'); await type(r, 'Password', 'secret1'); await type(r, 'Confirm password', 'secret1'); await press(r, 'Create account');
+  };
+  beforeEach(() => { jest.useFakeTimers(); resendMock.mockResolvedValue(undefined); signUp.mockResolvedValue({ backend: 'supabase', uid: 'u', email: 'new@b.com', needsEmailConfirmation: true }); });
+  afterEach(() => { jest.useRealTimers(); });
+
+  test('after sign-up the screen says to check the email, and resend is locked for a minute', async () => {
+    const r = await open(); await signUpAs(r);
+    const t = allText(r);
+    expect(t).toContain('Check your email'); expect(t).toContain('new@b.com'); expect(t).toContain('Resend email in 60s');
+    await press(r, 'Resend confirmation email'); expect(resendMock).not.toHaveBeenCalled();
+    await tick(60);
+    expect(allText(r)).toContain('Resend email');
+    expect(allText(r)).not.toContain('Resend email in');
+    await press(r, 'Resend confirmation email'); expect(resendMock).toHaveBeenCalledWith('new@b.com'); expect(allText(r)).toContain('We sent a new link');
+    await ReactTestRenderer.act(() => r.unmount());
+  });
+  test('"I have confirmed" goes to log in with the email filled in', async () => {
+    const r = await open(); await signUpAs(r);
+    await press(r, 'I have confirmed, log in');
+    expect(allText(r)).toContain('Welcome back');
+    expect(r.root.findAllByType(TextInput).find(n => n.props.accessibilityLabel === 'Email')!.props.value).toBe('new@b.com');
+    await ReactTestRenderer.act(() => r.unmount());
+  });
+  test('"Use a different email" goes back to sign up', async () => {
+    const r = await open(); await signUpAs(r);
+    await press(r, 'Use a different email'); expect(allText(r)).toContain('Create your account');
+    await ReactTestRenderer.act(() => r.unmount());
+  });
+  test('a failed resend explains itself', async () => {
+    resendMock.mockRejectedValue(Object.assign(new Error('rate'), { code: 'over_email_send_rate_limit' }));
+    const r = await open(); await signUpAs(r);
+    await tick(60);
+    await press(r, 'Resend confirmation email'); expect(allText(r)).toContain('Too many attempts');
+    await ReactTestRenderer.act(() => r.unmount());
+  });
+  test('logging in before confirming offers to resend the email', async () => {
+    signIn.mockRejectedValue(Object.assign(new Error('Email not confirmed'), { code: 'email_not_confirmed' }));
+    const r = await open(); await type(r, 'Email', 'new@b.com'); await type(r, 'Password', 'secret1'); await press(r, 'Log in');
+    expect(allText(r)).toContain('Confirm your email first');
+    await press(r, 'Resend confirmation email'); expect(resendMock).toHaveBeenCalledWith('new@b.com');
+    await ReactTestRenderer.act(() => r.unmount());
+  });
+});
+
+describe('choosing a new password after the reset email', () => {
+  const openNew = async (onDone = jest.fn(), onCancel = jest.fn()) => { let r!: ReactTestRenderer.ReactTestRenderer; await ReactTestRenderer.act(async () => { r = ReactTestRenderer.create(<NewPasswordScreen onDone={onDone} onCancel={onCancel} />); }); return { r, onDone, onCancel }; };
+  beforeEach(() => { updateMock.mockResolvedValue(undefined); });
+  test('too short or mismatched passwords never reach the server', async () => {
+    const { r } = await openNew();
+    await type(r, 'New password', 'abc'); await type(r, 'Confirm new password', 'abc'); await press(r, 'Save new password'); expect(allText(r)).toContain('at least 6');
+    await type(r, 'New password', 'secret1'); await type(r, 'Confirm new password', 'secret2'); await press(r, 'Save new password'); expect(allText(r)).toContain("don't match");
+    expect(updateMock).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(() => r.unmount());
+  });
+  test('saves and finishes', async () => {
+    const { r, onDone } = await openNew();
+    await type(r, 'New password', 'secret1'); await type(r, 'Confirm new password', 'secret1'); await press(r, 'Save new password');
+    expect(updateMock).toHaveBeenCalledWith('secret1'); expect(onDone).toHaveBeenCalled();
+    await ReactTestRenderer.act(() => r.unmount());
+  });
+  test('an old password is refused in words, and cancel logs out', async () => {
+    updateMock.mockRejectedValue(Object.assign(new Error('New password should be different from the old password.'), { code: 'same_password' }));
+    const { r, onDone, onCancel } = await openNew();
+    await type(r, 'New password', 'secret1'); await type(r, 'Confirm new password', 'secret1'); await press(r, 'Save new password');
+    expect(allText(r)).toContain('have not used before'); expect(onDone).not.toHaveBeenCalled();
+    await press(r, 'Cancel and log out'); expect(onCancel).toHaveBeenCalled();
+    await ReactTestRenderer.act(() => r.unmount());
+  });
+});
+
+describe('App wiring: email links', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'App.tsx'), 'utf8');
+  test('links are handled on a cold start and while the app is open', () => {
+    expect(app).toContain('Linking.getInitialURL()'); expect(app).toContain("Linking.addEventListener('url'");
+  });
+  test('the new-password screen takes priority over the home screen and the sign-in screen', () => {
+    const a = app.indexOf('<NewPasswordScreen'), b = app.indexOf('return <AuthScreen />');
+    expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(b);
+  });
+});
+

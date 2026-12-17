@@ -1,25 +1,15 @@
-jest.mock('../src/lib/firebase', () => ({ getFirebaseAuth: jest.fn(), getFirebaseFirestore: jest.fn(), getServerTimestamp: jest.fn(() => 'TS') }));
-jest.mock('../src/lib/supabase', () => ({ supabase: { auth: { signUp: jest.fn(), signInWithPassword: jest.fn(), signOut: jest.fn(), resetPasswordForEmail: jest.fn() } } }));
+jest.mock('../src/lib/supabase', () => ({ supabase: { auth: { signUp: jest.fn(), signInWithPassword: jest.fn(), signOut: jest.fn(), resetPasswordForEmail: jest.fn(), resend: jest.fn(), updateUser: jest.fn() } } }));
 
-import { getFirebaseAuth, getFirebaseFirestore } from '../src/lib/firebase';
 import { supabase } from '../src/lib/supabase';
-import { AuthError, describeAuthError, sendPasswordReset, signInUser, signOutEverywhere, signUpUser, validateCredentials } from '../src/lib/auth';
+import { AuthError, describeAuthError, resendConfirmation, sendPasswordReset, signInUser, signOutEverywhere, signUpUser, updatePassword, validateCredentials, validateNewPassword } from '../src/lib/auth';
 
-const fb: any = { createUserWithEmailAndPassword: jest.fn(), signInWithEmailAndPassword: jest.fn(), signOut: jest.fn(), sendPasswordResetEmail: jest.fn() };
 const sb: any = supabase.auth;
-const setDoc = jest.fn(); const db = { collection: jest.fn(() => ({ doc: jest.fn(() => ({ set: setDoc })) })) };
-const fbErr = (code: string) => Object.assign(new Error(code), { code });
+const user = (extra: any = {}) => ({ id: 'S1', email: 'a@b.com', identities: [{}], ...extra });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  (getFirebaseAuth as jest.Mock).mockReturnValue(fb);
-  (getFirebaseFirestore as jest.Mock).mockReturnValue(db);
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
-  fb.createUserWithEmailAndPassword.mockResolvedValue({ user: { uid: 'F1', email: 'a@b.com' } });
-  fb.signInWithEmailAndPassword.mockResolvedValue({ user: { uid: 'F1', email: 'a@b.com' } });
-  fb.signOut.mockResolvedValue(undefined); fb.sendPasswordResetEmail.mockResolvedValue(undefined);
-  sb.signUp.mockResolvedValue({ data: { user: { id: 'S1', email: 'a@b.com', identities: [{}] }, session: { access_token: 'x' } }, error: null });
-  sb.signInWithPassword.mockResolvedValue({ data: { user: { id: 'S1', email: 'a@b.com' } }, error: null });
+  sb.signUp.mockResolvedValue({ data: { user: user(), session: { access_token: 'x' } }, error: null });
+  sb.signInWithPassword.mockResolvedValue({ data: { user: user() }, error: null });
   sb.signOut.mockResolvedValue({ error: null }); sb.resetPasswordForEmail.mockResolvedValue({ error: null });
 });
 
@@ -51,93 +41,87 @@ describe('error messages', () => {
 });
 
 describe('sign up', () => {
-  test('Firebase account, with a 7-day trial profile', async () => {
-    const r = await signUpUser(' a@b.com ', 'secret1');
-    expect(r).toEqual({ backend: 'firebase', uid: 'F1', email: 'a@b.com' });
-    expect(fb.createUserWithEmailAndPassword).toHaveBeenCalledWith('a@b.com', 'secret1');
-    const doc = setDoc.mock.calls[0][0];
-    expect(doc.subscription_status).toBe('trialing');
-    expect(new Date(doc.trial_end_date).getTime() - Date.now()).toBeGreaterThan(6.9 * 86400000);
-    expect(setDoc.mock.calls[0][1]).toEqual({ merge: true });          // never overwrites an existing profile
-    expect(sb.signUp).not.toHaveBeenCalled();
-  });
-  test.each(['auth/email-already-in-use', 'auth/weak-password', 'auth/invalid-email', 'auth/network-request-failed', 'auth/operation-not-allowed', 'auth/too-many-requests'])(
-    '%s stops there: no second account is created elsewhere', async code => {
-      fb.createUserWithEmailAndPassword.mockRejectedValue(fbErr(code));
-      await expect(signUpUser('a@b.com', 'secret1')).rejects.toMatchObject({ code, backend: 'firebase' });
-      expect(sb.signUp).not.toHaveBeenCalled();
-    });
-  test('Firebase unusable on this phone: Supabase takes over', async () => {
-    fb.createUserWithEmailAndPassword.mockRejectedValue(fbErr('auth/internal-error'));
-    const r = await signUpUser('a@b.com', 'secret1');
-    expect(r.backend).toBe('supabase'); expect(r.needsEmailConfirmation).toBe(false);
+  test('a new account, with spaces around the email ignored', async () => {
+    expect(await signUpUser(' a@b.com ', 'secret1')).toEqual({ backend: 'supabase', uid: 'S1', email: 'a@b.com', needsEmailConfirmation: false });
     expect(sb.signUp).toHaveBeenCalledWith({ email: 'a@b.com', password: 'secret1', options: { emailRedirectTo: 'centiq://login-callback' } });
   });
-  test('no Firebase at all: Supabase', async () => { (getFirebaseAuth as jest.Mock).mockReturnValue(null); expect((await signUpUser('a@b.com', 'secret1')).backend).toBe('supabase'); });
-  test('Supabase waiting for email confirmation is reported as such', async () => {
-    (getFirebaseAuth as jest.Mock).mockReturnValue(null);
-    sb.signUp.mockResolvedValue({ data: { user: { id: 'S1', email: 'a@b.com', identities: [{}] }, session: null }, error: null });
-    expect(await signUpUser('a@b.com', 'secret1')).toMatchObject({ backend: 'supabase', needsEmailConfirmation: true });
+  test('waiting for email confirmation is reported as such', async () => {
+    sb.signUp.mockResolvedValue({ data: { user: user(), session: null }, error: null });
+    expect(await signUpUser('a@b.com', 'secret1')).toMatchObject({ needsEmailConfirmation: true });
   });
-  test('Supabase hides an existing email behind a fake success; that is caught', async () => {
-    (getFirebaseAuth as jest.Mock).mockReturnValue(null);
-    sb.signUp.mockResolvedValue({ data: { user: { id: 'S1', identities: [] }, session: null }, error: null });
-    await expect(signUpUser('a@b.com', 'secret1')).rejects.toMatchObject({ code: 'auth/email-already-in-use' });
-  });
-  test('a Supabase error is passed on with its backend', async () => {
-    (getFirebaseAuth as jest.Mock).mockReturnValue(null);
-    sb.signUp.mockResolvedValue({ data: {}, error: { message: 'email rate limit exceeded', status: 429 } });
+  test('"Confirm email" ON: an existing email gets a fake success with no identities; that is caught', async () => {
+    sb.signUp.mockResolvedValue({ data: { user: user({ identities: [] }), session: null }, error: null });
     const e = await signUpUser('a@b.com', 'secret1').catch(x => x);
-    expect(e).toBeInstanceOf(AuthError); expect(e.backend).toBe('supabase'); expect(describeAuthError(e).message).toMatch(/Too many attempts/);
+    expect(e).toBeInstanceOf(AuthError); expect(e.code).toBe('auth/email-already-in-use'); expect(describeAuthError(e).message).toMatch(/already exists/);
   });
-  test('a failing profile write never blocks the sign-up', async () => {
-    setDoc.mockRejectedValueOnce(new Error('firestore down'));
-    await expect(signUpUser('a@b.com', 'secret1')).resolves.toMatchObject({ backend: 'firebase' });
+  test.each([
+    [{ message: 'User already registered', code: 'user_already_exists', status: 422 }],
+    [{ message: 'A user with this email address has already been registered', code: 'email_exists' }],
+    [{ message: 'User already registered' }],
+  ])('"Confirm email" OFF: the explicit error is recognised: %j', async err => {
+    sb.signUp.mockResolvedValue({ data: { user: null, session: null }, error: err });
+    expect(describeAuthError(await signUpUser('a@b.com', 'secret1').catch(x => x)).message).toMatch(/already exists/);
+  });
+  test('weak password and rate limits are explained', async () => {
+    sb.signUp.mockResolvedValue({ data: {}, error: { message: 'Password should be at least 6 characters', code: 'weak_password' } });
+    expect(describeAuthError(await signUpUser('a@b.com', 'abc').catch(x => x)).message).toMatch(/6 characters/);
+    sb.signUp.mockResolvedValue({ data: {}, error: { message: 'email rate limit exceeded', status: 429 } });
+    expect(describeAuthError(await signUpUser('a@b.com', 'secret1').catch(x => x)).message).toMatch(/Too many attempts/);
+  });
+  test('no user returned is an error, not a silent success', async () => {
+    sb.signUp.mockResolvedValue({ data: { user: null, session: null }, error: null });
+    await expect(signUpUser('a@b.com', 'secret1')).rejects.toBeInstanceOf(AuthError);
   });
 });
 
 describe('sign in', () => {
-  test('Firebase account', async () => { expect(await signInUser('a@b.com', 'secret1')).toEqual({ backend: 'firebase', uid: 'F1', email: 'a@b.com' }); expect(sb.signInWithPassword).not.toHaveBeenCalled(); });
-  test('an account that lives in Supabase is found there', async () => {
-    fb.signInWithEmailAndPassword.mockRejectedValue(fbErr('auth/invalid-credential'));
-    expect(await signInUser('a@b.com', 'secret1')).toMatchObject({ backend: 'supabase', uid: 'S1' });
-  });
-  test('wrong everywhere: one clear message', async () => {
-    fb.signInWithEmailAndPassword.mockRejectedValue(fbErr('auth/invalid-credential'));
-    sb.signInWithPassword.mockResolvedValue({ data: {}, error: { message: 'Invalid login credentials' } });
-    const e = await signInUser('a@b.com', 'bad').catch(x => x);
-    expect(describeAuthError(e).message).toMatch(/don't match/);
-  });
-  test.each(['auth/network-request-failed', 'auth/too-many-requests', 'auth/user-disabled', 'auth/invalid-email'])('%s is reported straight away', async code => {
-    fb.signInWithEmailAndPassword.mockRejectedValue(fbErr(code));
-    await expect(signInUser('a@b.com', 'secret1')).rejects.toMatchObject({ code });
-    expect(sb.signInWithPassword).not.toHaveBeenCalled();
-  });
-  test('an unconfirmed Supabase email says so', async () => {
-    fb.signInWithEmailAndPassword.mockRejectedValue(fbErr('auth/user-not-found'));
-    sb.signInWithPassword.mockResolvedValue({ data: {}, error: { message: 'Email not confirmed' } });
-    expect(describeAuthError(await signInUser('a@b.com', 'secret1').catch(x => x)).message).toMatch(/Confirm your email/);
+  test('works', async () => { expect(await signInUser(' a@b.com ', 'secret1')).toEqual({ backend: 'supabase', uid: 'S1', email: 'a@b.com' }); expect(sb.signInWithPassword).toHaveBeenCalledWith({ email: 'a@b.com', password: 'secret1' }); });
+  test.each([
+    [{ message: 'Invalid login credentials', code: 'invalid_credentials' }, /don't match/],
+    [{ message: 'Email not confirmed', code: 'email_not_confirmed' }, /Confirm your email/],
+    [{ message: 'Failed to fetch' }, /internet/],
+  ])('%j', async (err, want) => {
+    sb.signInWithPassword.mockResolvedValue({ data: {}, error: err });
+    expect(describeAuthError(await signInUser('a@b.com', 'secret1').catch(x => x)).message).toMatch(want as RegExp);
   });
 });
 
 describe('log out and password reset', () => {
-  test('signs out of both systems, locally', async () => {
-    await signOutEverywhere();
-    expect(fb.signOut).toHaveBeenCalled(); expect(sb.signOut).toHaveBeenCalledWith({ scope: 'local' });
-  });
-  test('one system failing does not stop the other', async () => {
-    fb.signOut.mockRejectedValue(new Error('x'));
-    await expect(signOutEverywhere()).resolves.toBeUndefined(); expect(sb.signOut).toHaveBeenCalled();
-    fb.signOut.mockResolvedValue(undefined); sb.signOut.mockRejectedValue(new Error('y'));
-    await expect(signOutEverywhere()).resolves.toBeUndefined();
-  });
-  test('reset sends through both systems', async () => { await sendPasswordReset(' a@b.com '); expect(fb.sendPasswordResetEmail).toHaveBeenCalledWith('a@b.com'); expect(sb.resetPasswordForEmail).toHaveBeenCalledWith('a@b.com', expect.any(Object)); });
+  test('signs out locally', async () => { await signOutEverywhere(); expect(sb.signOut).toHaveBeenCalledWith({ scope: 'local' }); });
+  test('a failing sign-out never throws', async () => { sb.signOut.mockRejectedValue(new Error('x')); await expect(signOutEverywhere()).resolves.toBeUndefined(); });
+  test('reset sends the email', async () => { await sendPasswordReset(' a@b.com '); expect(sb.resetPasswordForEmail).toHaveBeenCalledWith('a@b.com', expect.any(Object)); });
   test('an unknown email looks exactly like a known one', async () => {
-    fb.sendPasswordResetEmail.mockRejectedValue(fbErr('auth/user-not-found'));
+    sb.resetPasswordForEmail.mockResolvedValue({ error: { message: 'User not found' } });
     await expect(sendPasswordReset('nobody@b.com')).resolves.toBeUndefined();
   });
-  test.each(['auth/invalid-email', 'auth/network-request-failed', 'auth/too-many-requests'])('%s is reported', async code => {
-    fb.sendPasswordResetEmail.mockRejectedValue(fbErr(code));
-    await expect(sendPasswordReset('a@b.com')).rejects.toMatchObject({ code });
+  test('rate limits and network problems are reported', async () => {
+    sb.resetPasswordForEmail.mockResolvedValue({ error: { message: 'email rate limit exceeded', status: 429 } });
+    await expect(sendPasswordReset('a@b.com')).rejects.toBeInstanceOf(AuthError);
   });
 });
+
+describe('email confirmation and new password', () => {
+  test('resend asks Supabase for a new sign-up email, with the app link', async () => {
+    sb.resend.mockResolvedValue({ error: null });
+    await resendConfirmation(' a@b.com ');
+    expect(sb.resend).toHaveBeenCalledWith({ type: 'signup', email: 'a@b.com', options: { emailRedirectTo: 'centiq://login-callback' } });
+  });
+  test('a refused resend becomes an AuthError', async () => {
+    sb.resend.mockResolvedValue({ error: { message: 'email rate limit exceeded', code: 'over_email_send_rate_limit' } });
+    const e = await resendConfirmation('a@b.com').catch(x => x); expect(e).toBeInstanceOf(AuthError); expect(describeAuthError(e).message).toMatch(/Too many attempts/);
+  });
+  test('new password rules', () => {
+    expect(validateNewPassword('', '')).toMatch(/Enter a new password/); expect(validateNewPassword('abc', 'abc')).toMatch(/6 characters/);
+    expect(validateNewPassword('secret1', 'secret2')).toMatch(/match/); expect(validateNewPassword('secret1', 'secret1')).toBeNull();
+  });
+  test('updating the password', async () => {
+    sb.updateUser.mockResolvedValue({ error: null }); await updatePassword('secret1'); expect(sb.updateUser).toHaveBeenCalledWith({ password: 'secret1' });
+    sb.updateUser.mockResolvedValue({ error: { message: 'New password should be different from the old password.', code: 'same_password' } });
+    expect(describeAuthError(await updatePassword('secret1').catch(x => x)).message).toMatch(/not used before/);
+  });
+  test('expired links and lost sessions are explained', () => {
+    expect(describeAuthError({ code: 'otp_expired', message: 'x' }).message).toMatch(/expired or was already used/);
+    expect(describeAuthError({ message: 'Auth session missing!' }).message).toMatch(/no longer valid/);
+  });
+});
+

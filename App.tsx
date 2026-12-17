@@ -1,6 +1,6 @@
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import FloatingTabBar, { TabId, onTabBarScroll } from './src/components/FloatingTabBar';
-import { runCycle, replanNow, ensurePermissionOnce, clearNotificationState } from './src/notifications/NotificationService';
+import { runCycle, replanNow, maybeLiveNudge, ensurePermissionOnce, clearNotificationState } from './src/notifications/NotificationService';
 import { signOutEverywhere } from './src/lib/auth';
 import Reveal from './src/components/Reveal';
 import HomeHeader from './src/components/home/HomeHeader';
@@ -23,9 +23,6 @@ import AICoachScreen from './src/screens/AICoachScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import CircularScoreCard from './src/components/CircularScoreCard';
 import PremiumChart from './src/components/PremiumChart';
-import auth from '@react-native-firebase/auth';
-import firestore from '@react-native-firebase/firestore';
-import { runInBatches, getFirebaseAuth, getFirebaseFirestore, getServerTimestamp } from './src/lib/firebase';
 import AuthScreen from './src/screens/AuthScreen';
 import { getScoreColor as getDynamicScoreColor } from './src/theme/scoreColor';
 import PaywallScreen from './src/screens/PaywallScreen';
@@ -37,6 +34,10 @@ import WowModal from './src/components/WowModal';
 import WellnessCard from './src/components/WellnessCard';
 import MonthlyWrapModal from './src/components/MonthlyWrapModal';
 import { supabase } from './src/lib/supabase';
+import ConsentScreen from './src/screens/ConsentScreen';
+import NewPasswordScreen from './src/screens/NewPasswordScreen';
+import { handleAuthUrl } from './src/lib/authLink';
+import { CONSENT_KEY, consentIsCurrent, consentRecord } from './src/lib/legal';
 import { THEMES, Theme } from './src/theme/themes';
 
 const { SmsModule } = NativeModules;
@@ -104,6 +105,9 @@ export default function App() {
   const API_KEY = 'YOUR_GEMINI_API_KEY';
 
   const [hasPermission, setHasPermission] = useState<boolean>(false);
+  const [recovering, setRecovering] = useState<boolean>(false);   // true while someone from a reset-password email chooses a new password
+  const [permissionDenied, setPermissionDenied] = useState<boolean>(false);
+  const [consentGiven, setConsentGiven] = useState<boolean | null>(null);   // null = still checking
   const [transactions, setTransactions] = useState<ParsedTransaction[]>([]);
   const [scores, setScores] = useState({ discipline: 0, impulse: 0, volatility: 0, wellness: 0, savingsRate: 0 });
 
@@ -118,7 +122,7 @@ export default function App() {
   const [labeledTxnIds, setLabeledTxnIds] = useState<string[]>([]);
 
   const savedStateRef = useRef<any>(null);
-  const [session, setSession] = useState<FirebaseAuthTypes.User | null>(null);
+  const [session, setSession] = useState<{ uid: string; email?: string | null } | null>(null);
 
   // Animation values for the meters
   const meterAnimations = React.useRef([
@@ -129,6 +133,27 @@ export default function App() {
   ]).current;
 
   // --- EFFECTS ---
+
+  // Links in confirmation and reset-password emails open the app at centiq://login-callback.
+  useEffect(() => {
+    const onUrl = async (url: string | null) => {
+      const r = await handleAuthUrl(url, kind => { if (kind === 'recovery') { setRecovering(true); } });
+      if (r.kind === 'error') { Alert.alert('Link problem', r.message); }
+      else if (r.kind === 'signed-in' && r.type === 'signup') { Alert.alert('Email confirmed', 'You are signed in. Welcome to Q.'); }
+    };
+    Linking.getInitialURL().then(onUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', e => { onUrl(e.url); });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    (async () => { try { setConsentGiven(consentIsCurrent(await SmsModule.loadData(CONSENT_KEY))); } catch { setConsentGiven(false); } })();
+  }, []);
+
+  const handleAgree = async () => {
+    try { await SmsModule.saveData(CONSENT_KEY, consentRecord()); } catch {}
+    setConsentGiven(true);
+  };
 
   useEffect(() => {
     // 1. Force-load fallback (Ensure app opens even if Firebase hangs)
@@ -142,21 +167,7 @@ export default function App() {
       try {
         await loadSavedData();
 
-        // 1. Check Firebase session
-        try {
-          const authInstance = getFirebaseAuth();
-          const currentUser = authInstance?.currentUser;
-          if (currentUser) {
-            setSession(currentUser);
-            pullFromCloud(currentUser.uid);
-            fetchMLFromSupabase(currentUser.uid);
-            setIsLoaded(true);
-            clearTimeout(timer);
-            return;
-          }
-        } catch (e) {}
-
-        // 2. Check Supabase session
+        // Check for a saved session
         try {
           const { data } = await supabase.auth.getSession();
           if (data?.session?.user) {
@@ -180,7 +191,7 @@ export default function App() {
 
     initApp();
 
-    // 3. Supabase Auth Listener
+    // Auth listener
     const { data: supaAuthListener } = supabase.auth.onAuthStateChange(async (event, supaSession) => {
       if (supaSession?.user) {
         const user = {
@@ -197,28 +208,7 @@ export default function App() {
       clearTimeout(timer);
     });
 
-    // 4. Firebase Auth Listener
-    let unsub: any = null;
-    try {
-      const authInst = getFirebaseAuth();
-      if (authInst && typeof authInst.onAuthStateChanged === 'function') {
-        unsub = authInst.onAuthStateChanged(async (user: any) => {
-          if (user) {
-            setSession(user);
-            await pullFromCloud(user.uid);
-            await fetchMLFromSupabase(user.uid);
-          } else {
-            // Signed out of Firebase: stay signed in only if a Supabase session is still active.
-            try { const { data } = await supabase.auth.getSession(); if (!data?.session) { setSession(null); } } catch (e) { setSession(null); }
-          }
-          setIsLoaded(true);
-          clearTimeout(timer);
-        });
-      }
-    } catch (e) {}
-
     return () => {
-      unsub && unsub();
       supaAuthListener?.subscription?.unsubscribe();
       clearTimeout(timer);
     };
@@ -837,15 +827,14 @@ export default function App() {
         granted[PermissionsAndroid.PERMISSIONS.READ_SMS] === PermissionsAndroid.RESULTS.GRANTED &&
         granted[PermissionsAndroid.PERMISSIONS.RECEIVE_SMS] === PermissionsAndroid.RESULTS.GRANTED
       ) {
-        setHasPermission(true);
+        setHasPermission(true); setPermissionDenied(false);
         if (!mode) {
           setMode('liberal');
           await saveState({ mode: 'liberal' });
         }
         fetchSMS(savedStateRef.current);
       } else {
-        Alert.alert("Permission Denied", "Q cannot function without SMS access. Exiting.");
-        setTimeout(() => BackHandler.exitApp(), 1500);
+        setPermissionDenied(true);   // never close the app on someone: explain, and let them try again
       }
     } catch (err) {}
   };
@@ -1119,35 +1108,7 @@ export default function App() {
     const userId = session.uid;
     console.log(`[Backend] Syncing ${txns.length} transactions to cloud for user ${userId}...`);
 
-    // 1. Firebase Sync (if available)
-    try {
-      const db = getFirebaseFirestore();
-      if (db && typeof db.collection === 'function') {
-        await runInBatches(txns, (batch, t) => {
-          const merchantKey = (t.merchant || 'unknown').replace(/[\/\.#$\[\]]/g, '_');
-          const docRef = db.collection('transactions').doc(`${userId}_${t.date ? t.date.getTime() : Date.now()}_${t.amount}_${merchantKey}`);
-          batch.set(docRef, {
-            user_id: userId,
-            amount: t.amount || 0,
-            merchant: t.merchant || 'Unknown',
-            category: t.category || 'Other',
-            txn_date: t.date ? t.date.toISOString() : new Date().toISOString(),
-            type: t.type || 'debit'
-          }, { merge: true });
-        });
-
-        await db.collection('profiles').doc(userId).set({
-          worthItTxnIds,
-          manualCategories,
-          merchantMap,
-          updated_at: getServerTimestamp()
-        }, { merge: true });
-      }
-    } catch (e) {
-      console.warn('[Backend] Firebase sync skipped', e);
-    }
-
-    // 2. Supabase Sync (Syncs to Supabase transactions & profiles tables)
+    // Cloud sync (Syncs to Supabase transactions & profiles tables)
     try {
       if (txns.length > 0) {
         const supaPayload = txns.slice(0, 100).map(t => ({
@@ -1178,44 +1139,6 @@ export default function App() {
     try {
       console.log("[Backend] Pulling transaction history from cloud...");
 
-      // 1. Try Firebase Firestore
-      try {
-        const db = getFirebaseFirestore();
-        if (db && typeof db.collection === 'function') {
-          const snapshot = await db
-            .collection('transactions')
-            .where('user_id', '==', userId)
-            .limit(200)
-            .get();
-
-          if (snapshot && snapshot.docs && snapshot.docs.length > 0) {
-            const cloudTxns: ParsedTransaction[] = snapshot.docs.map(doc => {
-              const data = doc.data();
-              return {
-                id: doc.id,
-                amount: data.amount || 0,
-                merchant: data.merchant || 'Unknown',
-                category: data.category || 'Other',
-                date: new Date(data.txn_date || Date.now()),
-                type: data.type || 'debit',
-                bank: 'Cloud Sync',
-                raw: '[Cloud Restore]'
-              };
-            }).sort((a, b) => b.date.getTime() - a.date.getTime());
-
-            setTransactions(prev => {
-              const merged = [...prev];
-              cloudTxns.forEach(ct => {
-                if (!merged.some(pt => pt.amount === ct.amount && pt.merchant === ct.merchant && pt.date.getTime() === ct.date.getTime())) {
-                  merged.push(ct);
-                }
-              });
-              return merged.sort((a, b) => b.date.getTime() - a.date.getTime());
-            });
-          }
-        }
-      } catch (e) {}
-
       // 2. Try Supabase Transactions
       try {
         const { data: supaTxns, error } = await supabase
@@ -1245,21 +1168,6 @@ export default function App() {
             });
             return merged.sort((a, b) => b.date.getTime() - a.date.getTime());
           });
-        }
-      } catch (e) {}
-
-      // 3. Restore Profile Preferences from Firebase if available
-      try {
-        const db = getFirebaseFirestore();
-        if (db && typeof db.collection === 'function') {
-          const profileDoc = await db.collection('profiles').doc(userId).get();
-          if (profileDoc && profileDoc.exists) {
-            const p = profileDoc.data();
-            if (p?.worthItTxnIds) setWorthItTxnIds(p.worthItTxnIds);
-            if (p?.manualCategories) setManualCategories(p.manualCategories);
-            if (p?.merchantMap) setMerchantMap(p.merchantMap);
-            console.log("[Backend] Profile preferences restored ✅");
-          }
         }
       } catch (e) {}
 
@@ -1439,7 +1347,7 @@ export default function App() {
 
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener('transaction_notification', (notificationText: string) => {
-      const parsedTxn = parseBankSMS(notificationText);
+      const parsedTxn = parseBankSMS(notificationText, Date.now());
       if (parsedTxn && parsedTxn.amount > 0) {
         setTransactions(prev => {
           const isDuplicate = prev.some(t =>
@@ -1454,6 +1362,11 @@ export default function App() {
               date: new Date()
             };
             const updated = [newTxn, ...prev];
+            if (newTxn.type === 'debit') {
+              const lbl: { [id: string]: 'impulse' | 'worth_it' } = {};
+              labeledTxnIds.forEach(id => { lbl[id] = worthItTxnIds.includes(id) ? 'worth_it' : 'impulse'; });
+              maybeLiveNudge(updated, lbl).catch(() => undefined);
+            }
             const debitTxns = updated.filter(t => t.type === 'debit');
             const monthlyCredit = updated.filter(t => t.type === 'credit' && t.date.getMonth() === new Date().getMonth()).reduce((a, b) => a + b.amount, 0);
             const worthIt = worthItTxnIds;
@@ -1495,8 +1408,19 @@ export default function App() {
     );
   }
 
+  if (recovering && session) {
+    return <NewPasswordScreen onDone={() => setRecovering(false)} onCancel={() => { setRecovering(false); handleLogout(); }} />;
+  }
+
   if (!session) {
     return <AuthScreen />;
+  }
+
+  if (consentGiven === null) {
+    return <View style={[styles.darkContainer, { backgroundColor: theme.bg }]}><ActivityIndicator color={theme.accent} size="large" style={{ marginTop: 100 }} /></View>;
+  }
+  if (!consentGiven) {
+    return <ConsentScreen theme={theme} onAgree={handleAgree} />;
   }
 
   if (!hasPermission) {
@@ -1507,6 +1431,14 @@ export default function App() {
           <Text style={[styles.logo, { color: theme.textPrimary }]}>Q</Text>
           <Text style={[styles.onboardingTitle, { color: theme.textPrimary }]}>Understand your money habits.</Text>
           <Text style={[styles.onboardingSubtext, { color: theme.textSecondary }]}>Not just where you spend, but why. Connect your SMS to unlock your behavioral profile.</Text>
+          {permissionDenied ? (
+            <View accessibilityRole="alert" style={{ marginTop: 20 }}>
+              <Text style={{ color: theme.textPrimary, fontSize: 14, lineHeight: 21 }}>Q needs permission to read bank messages to work. If Android no longer shows the question, open Settings, choose Permissions, and allow SMS.</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open app settings" onPress={() => Linking.openSettings().catch(() => {})} style={{ paddingVertical: 12 }}>
+                <Text style={{ color: theme.accent, fontSize: 14, fontWeight: '700' }}>Open app settings</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
         <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} activeOpacity={0.85} onPress={requestPermission}>
           <Text style={[styles.primaryButtonText, { color: theme.bg }]}>Connect SMS</Text>

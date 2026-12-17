@@ -1,3 +1,4 @@
+import { phaseOf, phaseLabel, paceMultiplier } from './signals';
 import { ParsedTransaction } from '../lib/smsParser';
 import { RecurringCharge } from '../lib/behavioralEngine';
 import { RiskProfile, RiskWindow, dayName } from './riskProfile';
@@ -74,13 +75,16 @@ export function planNotifications(input: PlannerInput): PlannedNotification[] {
         if (day.getDay() !== w.weekday) { continue; }
         const fireAt = at(now, d, w.startHour, 0) - prefs.leadMinutes * 60000;
         const unplanned = w.impulseP >= 0.4 ? ' Purchases in these hours tend to be bigger than your usual.' : '';
+        const ph = profile.phase;
+        const phM = ph ? ph.multipliers[phaseOf(new Date(fireAt), ph.paydayDay)] : 1;
+        const phaseLine = phM >= 1.25 && ph ? ` You tend to spend about ${Math.round((phM - 1) * 100)}% more in ${phaseLabel(phaseOf(new Date(fireAt), ph.paydayDay), ph.paydayDay)}.` : '';
         const streakLine = streak ? ` Your ${streak.name} streak is at ${streak.days} days.` : '';
         push({
           kind: 'risk_window', key: `risk:${w.key}`, fireAt,
           title: `${dayName(w.weekday)} ${w.label.split(' ').slice(1).join(' ')} is when you spend the most`,
-          body: `About ${inr(w.expected)} usually goes out in these hours.${unplanned}${streakLine} Want to hold purchases for 24 hours tonight?`,
+          body: `About ${inr(w.expected)} usually goes out in these hours.${unplanned}${phaseLine}${streakLine} Want to hold purchases for 24 hours tonight?`,
           reason: `Based on your last ${profile.historyDays} days: ${w.n} purchases fell in this window, about ${Math.round(w.share * 100)}% of your weekly spending.`,
-          confidence: w.confidence, priority: PRIORITY.risk_window + (streak ? 0 : 0) + Math.round(w.score * 5),
+          confidence: w.confidence, priority: PRIORITY.risk_window + (streak ? 0 : 0) + Math.round(w.score * 5) + (phM >= 1.25 ? 3 : 0),
           actions: ['hold_24h', 'snooze', 'not_helpful', 'open'],
         });
       }

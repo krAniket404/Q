@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, Switch, Mo
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Theme, THEMES } from '../theme/themes';
 import NotificationSettingsScreen from '../notifications/NotificationSettingsScreen';
+import AppBlockerScreen from './AppBlockerScreen';
 
 interface Props {
   mode: 'strict' | 'liberal' | null;
@@ -26,6 +27,7 @@ export default function SettingsScreen({
   currentThemeId, setTheme, isBiometricEnabled, setIsBiometricEnabled, theme, accountEmail, onLogout
 }: Props) {
   const [showNotifications, setShowNotifications] = React.useState(false);
+  const [showBlocker, setShowBlocker] = React.useState(false);
   const C = theme;
 
   const handleClearData = () => {
@@ -130,6 +132,23 @@ export default function SettingsScreen({
       </TouchableOpacity>
       <Modal visible={showNotifications} animationType="slide" onRequestClose={() => setShowNotifications(false)}>
         <NotificationSettingsScreen theme={C} onClose={() => setShowNotifications(false)} />
+      </Modal>
+
+      {/* App blocker */}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Payment lock"
+        activeOpacity={0.7}
+        onPress={() => setShowBlocker(true)}
+        style={[styles.glassCard, { padding: 20, marginBottom: 16, borderColor: C.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+        <View style={{ flex: 1, paddingRight: 12 }}>
+          <Text style={{ color: C.textPrimary, fontSize: 17, fontWeight: '700' }}>Payment lock</Text>
+          <Text style={{ color: C.textSecondary, fontSize: 14, marginTop: 4 }}>Pause GPay, PhonePe and other payment apps in the hours you choose.</Text>
+        </View>
+        <Icon name="chevron-right" size={24} color={C.textSecondary} />
+      </TouchableOpacity>
+      <Modal visible={showBlocker} animationType="slide" onRequestClose={() => setShowBlocker(false)}>
+        <AppBlockerScreen theme={C} onClose={() => setShowBlocker(false)} />
       </Modal>
 
       {/* Scoring Mode Card */}
