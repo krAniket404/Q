@@ -1,3 +1,5 @@
+import { looksLikeNonTransaction, looksLikeOtp } from './smsFilter';
+
 export interface ParsedTransaction {
   id?: string;
   amount: number;
@@ -9,13 +11,17 @@ export interface ParsedTransaction {
   category?: string;
 }
 
-export function parseBankSMS(smsBody: string, smsDate: number): ParsedTransaction | null {
+export function parseBankSMS(smsBody: string, smsDate: number = Date.now()): ParsedTransaction | null {
+  if (!smsBody) { return null; }
   let amount = 0;
   let bank = 'Unknown Bank';
   let type: 'debit' | 'credit' | null = null;
   let merchant = '';
 
   const upperBody = smsBody.toUpperCase();
+  // Never read one-time passwords, failed payments, reminders or requests as transactions.
+  if (looksLikeOtp(smsBody) || looksLikeNonTransaction(smsBody)) { return null; }
+  const has = (kw: string) => new RegExp('(?:^|[^A-Z0-9])' + kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') + '(?![A-Z0-9])').test(upperBody);
 
   // 1. SPAM FILTER: Reject promotional messages, wallet credits, and mandate warnings
   const spamKeywords = [
@@ -25,16 +31,16 @@ export function parseBankSMS(smsBody: string, smsDate: number): ParsedTransactio
     'JIO', 'PREPAID', 'POSTPAID', 'RECHARGE',
     'WILL BE DEBITED', 'MANDATE', 'AUTOPAY', 'AUTO PAY', 'SIP', 'EXECUTED ON'
   ];
-  if (spamKeywords.some(kw => upperBody.includes(kw))) return null;
+  if (spamKeywords.some(has)) return null;
 
   // 2. Determine Transaction Type
   // DEBIT PRIORITY: If a message contains both, it's usually a "debited for... merchant credited" format.
-  const debitKeywords = ['DEBITED', 'SPENT', 'PAID', 'PURCHASE', 'WITHDRAWN', 'SENT', 'DEDUCTED', 'DR.', 'DR '];
-  const creditKeywords = ['CREDITED', 'RECEIVED', 'REFUND', 'ADDED', 'DEPOSITED', 'REVERSAL', 'CR.', 'CR '];
+  const debitKeywords = ['DEBITED', 'SPENT', 'PAID', 'PURCHASE', 'WITHDRAWN', 'SENT', 'DEDUCTED', 'DR'];
+  const creditKeywords = ['CREDITED', 'RECEIVED', 'REFUND', 'REFUNDED', 'ADDED', 'DEPOSITED', 'REVERSAL', 'CR'];
 
-  if (debitKeywords.some(kw => upperBody.includes(kw))) {
+  if (debitKeywords.some(has)) {
     type = 'debit';
-  } else if (creditKeywords.some(kw => upperBody.includes(kw))) {
+  } else if (creditKeywords.some(has)) {
     type = 'credit';
   } else {
     return null;
@@ -45,7 +51,8 @@ export function parseBankSMS(smsBody: string, smsDate: number): ParsedTransactio
 
   // 4. Extract Amount
   const amountRegex = /(?:Rs\.?|INR|₹|credited with Rs|DR\.?|CR\.?|AMT)\s?([\d,]+\.?\d*)/i;
-  const match = cleanBody.match(amountRegex);
+  // Some banks write "debited by 120.0" with no currency sign.
+  const match = cleanBody.match(amountRegex) || cleanBody.match(/\b(?:debited|credited|spent|paid|sent|withdrawn|received)\s+(?:by|with|for|of)?\s*([\d,]+(?:\.\d+)?)/i);
   if (match && match[1]) {
     amount = parseFloat(match[1].replace(/,/g, ''));
     if (amount <= 0) return null;

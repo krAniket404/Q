@@ -30,31 +30,51 @@ class SmsModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaMod
         ReactContextSingleton.reactContext = reactApplicationContext
     }
 
+    /**
+     * Reads the last year of the inbox, but hands the app ONLY messages from bank-style senders that look like a
+     * money movement. One-time passwords, personal chats and offers never leave this function.
+     */
     @ReactMethod
     fun readBankSMS(promise: Promise) {
-        val smsList = Arguments.createArray()
-        val cursor: Cursor? = reactApplicationContext.contentResolver.query(
-            Telephony.Sms.CONTENT_URI,
-            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
-            null, null, Telephony.Sms.DATE + " DESC"
-        )
-
-        cursor?.use {
-            if (it.moveToFirst()) {
-                do {
-                    val address = it.getString(it.getColumnIndexOrThrow(Telephony.Sms.ADDRESS))
-                    val body = it.getString(it.getColumnIndexOrThrow(Telephony.Sms.BODY))
-                    val date = it.getLong(it.getColumnIndexOrThrow(Telephony.Sms.DATE))
-
-                    val smsMap = Arguments.createMap()
-                    smsMap.putString("address", address)
-                    smsMap.putString("body", body)
-                    smsMap.putDouble("date", date.toDouble())
-                    smsList.pushMap(smsMap)
-                } while (it.moveToNext() && smsList.size() < 1000)
-            }
+        if (ContextCompat.checkSelfPermission(reactApplicationContext, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            promise.reject("NO_PERMISSION", "SMS permission has not been granted")
+            return
         }
-        promise.resolve(smsList)
+        try {
+            val smsList = Arguments.createArray()
+            val since = System.currentTimeMillis() - 365L * 24 * 60 * 60 * 1000
+            val cursor: Cursor? = reactApplicationContext.contentResolver.query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                Telephony.Sms.DATE + " >= ?", arrayOf(since.toString()), Telephony.Sms.DATE + " DESC"
+            )
+            var scanned = 0
+            cursor?.use {
+                val iAddr = it.getColumnIndex(Telephony.Sms.ADDRESS)
+                val iBody = it.getColumnIndex(Telephony.Sms.BODY)
+                val iDate = it.getColumnIndex(Telephony.Sms.DATE)
+                if (iAddr >= 0 && iBody >= 0 && iDate >= 0 && it.moveToFirst()) {
+                    do {
+                        scanned++
+                        val address = it.getString(iAddr)
+                        val body = it.getString(iBody)
+                        if (SmsFilter.isTransactionSms(address, body)) {
+                            val m = Arguments.createMap()
+                            m.putString("address", address)
+                            m.putString("body", body)
+                            m.putDouble("date", it.getLong(iDate).toDouble())
+                            smsList.pushMap(m)
+                        }
+                    } while (it.moveToNext() && scanned < 20000 && smsList.size() < 3000)
+                }
+            }
+            promise.resolve(smsList)
+        } catch (e: SecurityException) {
+            promise.reject("NO_PERMISSION", "SMS permission has not been granted", e)
+        } catch (e: Exception) {
+            android.util.Log.e("SmsModule", "readBankSMS failed: ${e.message}")
+            promise.reject("SMS_READ_FAILED", e)
+        }
     }
 
     @ReactMethod

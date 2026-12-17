@@ -14,23 +14,15 @@ class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Telephony.Sms.Intents.SMS_RECEIVED_ACTION) {
             val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-            val messageBody = messages.joinToString { it.displayMessageBody }
-            val lowerBody = messageBody.lowercase()
+            if (messages.isNullOrEmpty()) return
+            val sender = messages[0].originatingAddress
+            // A long message arrives in pieces; they join with nothing in between.
+            val messageBody = messages.joinToString("") { it.displayMessageBody ?: "" }
 
-            // 1. MUST contain a transaction keyword
-            val txnKeywords = listOf("rs", "inr", "₹", "debited", "spent", "paid", "sent", "withdrawn", "credited", "received", "transferred", "refunded")
-            val hasTxnKeyword = txnKeywords.any { lowerBody.contains(it) }
-
-            if (hasTxnKeyword) {
-                // Send to JS for logging (All transactions)
-                sendEvent("transaction_notification", messageBody)
-
-                // 2. ONLY notify/prompt for debit transactions (Behavioral nudge)
-                val debitKeywords = listOf("debited", "spent", "paid", "sent", "withdrawn", "dr.", "transferred")
-                val creditKeywords = listOf("credited", "received", "refunded")
-                
-                // Only show behavior prompt if it's likely a debit and NOT a credit
-                if (debitKeywords.any { lowerBody.contains(it) } && !creditKeywords.any { lowerBody.contains(it) }) {
+            // Only bank-style senders, and only real money movements: no OTPs, offers, reminders or personal chats.
+            if (SmsFilter.isTransactionSms(sender, messageBody)) {
+                sendEvent("transaction_notification", messageBody)   // all transactions are logged in the app
+                if (SmsFilter.isDebit(messageBody)) {                 // only spending gets the "worth it?" prompt
                     showTransactionNotification(context)
                 }
             }

@@ -1,4 +1,12 @@
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import FloatingTabBar, { TabId, onTabBarScroll } from './src/components/FloatingTabBar';
+import { runCycle, replanNow, maybeLiveNudge, ensurePermissionOnce, clearNotificationState } from './src/notifications/NotificationService';
+import { signOutEverywhere } from './src/lib/auth';
+import Reveal from './src/components/Reveal';
+import HomeHeader from './src/components/home/HomeHeader';
+import SmartTrackingBanner from './src/components/home/SmartTrackingBanner';
+import QNoticed from './src/components/home/QNoticed';
+import PersonaCard from './src/components/home/PersonaCard';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   StyleSheet, Text, View, TouchableOpacity, PermissionsAndroid, BackHandler,
@@ -15,9 +23,6 @@ import AICoachScreen from './src/screens/AICoachScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import CircularScoreCard from './src/components/CircularScoreCard';
 import PremiumChart from './src/components/PremiumChart';
-import auth from '@react-native-firebase/auth';
-import firestore from '@react-native-firebase/firestore';
-import { runInBatches, getFirebaseAuth, getFirebaseFirestore, getServerTimestamp } from './src/lib/firebase';
 import AuthScreen from './src/screens/AuthScreen';
 import { getScoreColor as getDynamicScoreColor } from './src/theme/scoreColor';
 import PaywallScreen from './src/screens/PaywallScreen';
@@ -29,6 +34,10 @@ import WowModal from './src/components/WowModal';
 import WellnessCard from './src/components/WellnessCard';
 import MonthlyWrapModal from './src/components/MonthlyWrapModal';
 import { supabase } from './src/lib/supabase';
+import ConsentScreen from './src/screens/ConsentScreen';
+import NewPasswordScreen from './src/screens/NewPasswordScreen';
+import { handleAuthUrl } from './src/lib/authLink';
+import { CONSENT_KEY, consentIsCurrent, consentRecord } from './src/lib/legal';
 import { THEMES, Theme } from './src/theme/themes';
 
 const { SmsModule } = NativeModules;
@@ -96,6 +105,9 @@ export default function App() {
   const API_KEY = 'YOUR_GEMINI_API_KEY';
 
   const [hasPermission, setHasPermission] = useState<boolean>(false);
+  const [recovering, setRecovering] = useState<boolean>(false);   // true while someone from a reset-password email chooses a new password
+  const [permissionDenied, setPermissionDenied] = useState<boolean>(false);
+  const [consentGiven, setConsentGiven] = useState<boolean | null>(null);   // null = still checking
   const [transactions, setTransactions] = useState<ParsedTransaction[]>([]);
   const [scores, setScores] = useState({ discipline: 0, impulse: 0, volatility: 0, wellness: 0, savingsRate: 0 });
 
@@ -110,7 +122,7 @@ export default function App() {
   const [labeledTxnIds, setLabeledTxnIds] = useState<string[]>([]);
 
   const savedStateRef = useRef<any>(null);
-  const [session, setSession] = useState<FirebaseAuthTypes.User | null>(null);
+  const [session, setSession] = useState<{ uid: string; email?: string | null } | null>(null);
 
   // Animation values for the meters
   const meterAnimations = React.useRef([
@@ -121,6 +133,27 @@ export default function App() {
   ]).current;
 
   // --- EFFECTS ---
+
+  // Links in confirmation and reset-password emails open the app at centiq://login-callback.
+  useEffect(() => {
+    const onUrl = async (url: string | null) => {
+      const r = await handleAuthUrl(url, kind => { if (kind === 'recovery') { setRecovering(true); } });
+      if (r.kind === 'error') { Alert.alert('Link problem', r.message); }
+      else if (r.kind === 'signed-in' && r.type === 'signup') { Alert.alert('Email confirmed', 'You are signed in. Welcome to Q.'); }
+    };
+    Linking.getInitialURL().then(onUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', e => { onUrl(e.url); });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    (async () => { try { setConsentGiven(consentIsCurrent(await SmsModule.loadData(CONSENT_KEY))); } catch { setConsentGiven(false); } })();
+  }, []);
+
+  const handleAgree = async () => {
+    try { await SmsModule.saveData(CONSENT_KEY, consentRecord()); } catch {}
+    setConsentGiven(true);
+  };
 
   useEffect(() => {
     // 1. Force-load fallback (Ensure app opens even if Firebase hangs)
@@ -134,21 +167,7 @@ export default function App() {
       try {
         await loadSavedData();
 
-        // 1. Check Firebase session
-        try {
-          const authInstance = getFirebaseAuth();
-          const currentUser = authInstance?.currentUser;
-          if (currentUser) {
-            setSession(currentUser);
-            pullFromCloud(currentUser.uid);
-            fetchMLFromSupabase(currentUser.uid);
-            setIsLoaded(true);
-            clearTimeout(timer);
-            return;
-          }
-        } catch (e) {}
-
-        // 2. Check Supabase session
+        // Check for a saved session
         try {
           const { data } = await supabase.auth.getSession();
           if (data?.session?.user) {
@@ -172,7 +191,7 @@ export default function App() {
 
     initApp();
 
-    // 3. Supabase Auth Listener
+    // Auth listener
     const { data: supaAuthListener } = supabase.auth.onAuthStateChange(async (event, supaSession) => {
       if (supaSession?.user) {
         const user = {
@@ -189,25 +208,7 @@ export default function App() {
       clearTimeout(timer);
     });
 
-    // 4. Firebase Auth Listener
-    let unsub: any = null;
-    try {
-      const authInst = getFirebaseAuth();
-      if (authInst && typeof authInst.onAuthStateChanged === 'function') {
-        unsub = authInst.onAuthStateChanged(async (user: any) => {
-          if (user) {
-            setSession(user);
-            await pullFromCloud(user.uid);
-            await fetchMLFromSupabase(user.uid);
-          }
-          setIsLoaded(true);
-          clearTimeout(timer);
-        });
-      }
-    } catch (e) {}
-
     return () => {
-      unsub && unsub();
       supaAuthListener?.subscription?.unsubscribe();
       clearTimeout(timer);
     };
@@ -482,6 +483,23 @@ export default function App() {
     const totalRepetitiveCost = repetitivePays.reduce((sum: number, l: any) => sum + l.amount, 0);
     return { knownSubscriptions: knownSubs, repetitivePayments: repetitivePays, leaks, totalSubsCost, totalRepetitiveCost };
   }, [transactions, worthItTxnIds]);
+
+  // Smart alerts: learn from taps, re-plan the next 7 days, and (once) ask for permission when there is something to send.
+  useEffect(() => {
+    if (!Array.isArray(transactions) || transactions.length === 0) return;
+    runCycle({
+      transactions,
+      labeledTxnIds,
+      worthItTxnIds,
+      recurring: [...((recurringCharges as any).knownSubscriptions || []), ...((recurringCharges as any).repetitivePayments || [])],
+    }).then(plan => ensurePermissionOnce(plan)).catch(() => {});
+  }, [transactions, labeledTxnIds, worthItTxnIds, recurringCharges]);
+
+  // Taps on notification buttons happen while the app is closed; pick them up when it comes back.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') replanNow().catch(() => {}); });
+    return () => sub.remove();
+  }, []);
 
   const behavioralProfile = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0) {
@@ -784,6 +802,14 @@ export default function App() {
     } catch (e) {}
   };
 
+  // Log out: leave both account systems, clear this phone's data so the next person never sees it, stop alerts.
+  const handleLogout = async () => {
+    await signOutEverywhere();
+    await clearNotificationState().catch(() => {});
+    await resetAppData();
+    setSession(null);
+  };
+
   const checkPermission = async (saved?: any) => {
     const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_SMS);
     if (granted) { setHasPermission(true); fetchSMS(saved); }
@@ -801,15 +827,14 @@ export default function App() {
         granted[PermissionsAndroid.PERMISSIONS.READ_SMS] === PermissionsAndroid.RESULTS.GRANTED &&
         granted[PermissionsAndroid.PERMISSIONS.RECEIVE_SMS] === PermissionsAndroid.RESULTS.GRANTED
       ) {
-        setHasPermission(true);
+        setHasPermission(true); setPermissionDenied(false);
         if (!mode) {
           setMode('liberal');
           await saveState({ mode: 'liberal' });
         }
         fetchSMS(savedStateRef.current);
       } else {
-        Alert.alert("Permission Denied", "Q cannot function without SMS access. Exiting.");
-        setTimeout(() => BackHandler.exitApp(), 1500);
+        setPermissionDenied(true);   // never close the app on someone: explain, and let them try again
       }
     } catch (err) {}
   };
@@ -1083,35 +1108,7 @@ export default function App() {
     const userId = session.uid;
     console.log(`[Backend] Syncing ${txns.length} transactions to cloud for user ${userId}...`);
 
-    // 1. Firebase Sync (if available)
-    try {
-      const db = getFirebaseFirestore();
-      if (db && typeof db.collection === 'function') {
-        await runInBatches(txns, (batch, t) => {
-          const merchantKey = (t.merchant || 'unknown').replace(/[\/\.#$\[\]]/g, '_');
-          const docRef = db.collection('transactions').doc(`${userId}_${t.date ? t.date.getTime() : Date.now()}_${t.amount}_${merchantKey}`);
-          batch.set(docRef, {
-            user_id: userId,
-            amount: t.amount || 0,
-            merchant: t.merchant || 'Unknown',
-            category: t.category || 'Other',
-            txn_date: t.date ? t.date.toISOString() : new Date().toISOString(),
-            type: t.type || 'debit'
-          }, { merge: true });
-        });
-
-        await db.collection('profiles').doc(userId).set({
-          worthItTxnIds,
-          manualCategories,
-          merchantMap,
-          updated_at: getServerTimestamp()
-        }, { merge: true });
-      }
-    } catch (e) {
-      console.warn('[Backend] Firebase sync skipped', e);
-    }
-
-    // 2. Supabase Sync (Syncs to Supabase transactions & profiles tables)
+    // Cloud sync (Syncs to Supabase transactions & profiles tables)
     try {
       if (txns.length > 0) {
         const supaPayload = txns.slice(0, 100).map(t => ({
@@ -1142,44 +1139,6 @@ export default function App() {
     try {
       console.log("[Backend] Pulling transaction history from cloud...");
 
-      // 1. Try Firebase Firestore
-      try {
-        const db = getFirebaseFirestore();
-        if (db && typeof db.collection === 'function') {
-          const snapshot = await db
-            .collection('transactions')
-            .where('user_id', '==', userId)
-            .limit(200)
-            .get();
-
-          if (snapshot && snapshot.docs && snapshot.docs.length > 0) {
-            const cloudTxns: ParsedTransaction[] = snapshot.docs.map(doc => {
-              const data = doc.data();
-              return {
-                id: doc.id,
-                amount: data.amount || 0,
-                merchant: data.merchant || 'Unknown',
-                category: data.category || 'Other',
-                date: new Date(data.txn_date || Date.now()),
-                type: data.type || 'debit',
-                bank: 'Cloud Sync',
-                raw: '[Cloud Restore]'
-              };
-            }).sort((a, b) => b.date.getTime() - a.date.getTime());
-
-            setTransactions(prev => {
-              const merged = [...prev];
-              cloudTxns.forEach(ct => {
-                if (!merged.some(pt => pt.amount === ct.amount && pt.merchant === ct.merchant && pt.date.getTime() === ct.date.getTime())) {
-                  merged.push(ct);
-                }
-              });
-              return merged.sort((a, b) => b.date.getTime() - a.date.getTime());
-            });
-          }
-        }
-      } catch (e) {}
-
       // 2. Try Supabase Transactions
       try {
         const { data: supaTxns, error } = await supabase
@@ -1209,21 +1168,6 @@ export default function App() {
             });
             return merged.sort((a, b) => b.date.getTime() - a.date.getTime());
           });
-        }
-      } catch (e) {}
-
-      // 3. Restore Profile Preferences from Firebase if available
-      try {
-        const db = getFirebaseFirestore();
-        if (db && typeof db.collection === 'function') {
-          const profileDoc = await db.collection('profiles').doc(userId).get();
-          if (profileDoc && profileDoc.exists) {
-            const p = profileDoc.data();
-            if (p?.worthItTxnIds) setWorthItTxnIds(p.worthItTxnIds);
-            if (p?.manualCategories) setManualCategories(p.manualCategories);
-            if (p?.merchantMap) setMerchantMap(p.merchantMap);
-            console.log("[Backend] Profile preferences restored ✅");
-          }
         }
       } catch (e) {}
 
@@ -1403,7 +1347,7 @@ export default function App() {
 
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener('transaction_notification', (notificationText: string) => {
-      const parsedTxn = parseBankSMS(notificationText);
+      const parsedTxn = parseBankSMS(notificationText, Date.now());
       if (parsedTxn && parsedTxn.amount > 0) {
         setTransactions(prev => {
           const isDuplicate = prev.some(t =>
@@ -1418,6 +1362,11 @@ export default function App() {
               date: new Date()
             };
             const updated = [newTxn, ...prev];
+            if (newTxn.type === 'debit') {
+              const lbl: { [id: string]: 'impulse' | 'worth_it' } = {};
+              labeledTxnIds.forEach(id => { lbl[id] = worthItTxnIds.includes(id) ? 'worth_it' : 'impulse'; });
+              maybeLiveNudge(updated, lbl).catch(() => undefined);
+            }
             const debitTxns = updated.filter(t => t.type === 'debit');
             const monthlyCredit = updated.filter(t => t.type === 'credit' && t.date.getMonth() === new Date().getMonth()).reduce((a, b) => a + b.amount, 0);
             const worthIt = worthItTxnIds;
@@ -1459,8 +1408,19 @@ export default function App() {
     );
   }
 
+  if (recovering && session) {
+    return <NewPasswordScreen onDone={() => setRecovering(false)} onCancel={() => { setRecovering(false); handleLogout(); }} />;
+  }
+
   if (!session) {
     return <AuthScreen />;
+  }
+
+  if (consentGiven === null) {
+    return <View style={[styles.darkContainer, { backgroundColor: theme.bg }]}><ActivityIndicator color={theme.accent} size="large" style={{ marginTop: 100 }} /></View>;
+  }
+  if (!consentGiven) {
+    return <ConsentScreen theme={theme} onAgree={handleAgree} />;
   }
 
   if (!hasPermission) {
@@ -1471,6 +1431,14 @@ export default function App() {
           <Text style={[styles.logo, { color: theme.textPrimary }]}>Q</Text>
           <Text style={[styles.onboardingTitle, { color: theme.textPrimary }]}>Understand your money habits.</Text>
           <Text style={[styles.onboardingSubtext, { color: theme.textSecondary }]}>Not just where you spend, but why. Connect your SMS to unlock your behavioral profile.</Text>
+          {permissionDenied ? (
+            <View accessibilityRole="alert" style={{ marginTop: 20 }}>
+              <Text style={{ color: theme.textPrimary, fontSize: 14, lineHeight: 21 }}>Q needs permission to read bank messages to work. If Android no longer shows the question, open Settings, choose Permissions, and allow SMS.</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open app settings" onPress={() => Linking.openSettings().catch(() => {})} style={{ paddingVertical: 12 }}>
+                <Text style={{ color: theme.accent, fontSize: 14, fontWeight: '700' }}>Open app settings</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
         <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} activeOpacity={0.85} onPress={requestPermission}>
           <Text style={[styles.primaryButtonText, { color: theme.bg }]}>Connect SMS</Text>
@@ -1528,40 +1496,28 @@ export default function App() {
               tintColor={C.accent}
             />
           }
-          contentContainerStyle={{ paddingBottom: 80 }}
+          contentContainerStyle={{ paddingBottom: 150 }}
+          onScroll={onTabBarScroll}
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
         >
             <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
               {/* Header */}
-              <View style={styles.headerRow}>
-                <View>
-                  <Text style={styles.greeting}>
-                    {(() => {
-                      const h = new Date().getHours();
-                      if (h < 12) return 'Good morning';
-                      if (h < 17) return 'Good afternoon';
-                      if (h < 22) return 'Good evening';
-                      return 'Working late?';
-                    })()}
-                  </Text>
-                  <Text style={{ color: C.textPrimary, fontSize: 13, fontWeight: '700', marginTop: 2 }}>
-                    MONTH SPEND: <Text style={{ color: C.accent }}>₹{monthlySpendTotal.toLocaleString('en-IN')}</Text>
-                  </Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <TouchableOpacity
-                    style={[styles.syncPill, { backgroundColor: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.1)' }]}
-                    activeOpacity={0.8}
-                    onPress={() => setActiveTab('settings')}
-                  >
-                    <Icon name="tune-variant" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.wrapButton} activeOpacity={0.8} onPress={() => setShowMonthlyWrap(true)}>
-                    <Icon name="gift-outline" size={16} color={C.textPrimary} />
-                    <Text style={styles.wrapButtonText}>Wrap</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+              <Reveal index={0}>
+                <HomeHeader
+                  greeting={(() => {
+                    const h = new Date().getHours();
+                    if (h < 12) return 'Good morning';
+                    if (h < 17) return 'Good afternoon';
+                    if (h < 22) return 'Good evening';
+                    return 'Working late?';
+                  })()}
+                  monthSpend={monthlySpendTotal}
+                  onSettings={() => setActiveTab('settings')}
+                  onWrap={() => setShowMonthlyWrap(true)}
+                  theme={theme}
+                />
+              </Reveal>
 
               {transactions.length === 0 && !isRefreshing && (
                 <View>
@@ -1571,17 +1527,9 @@ export default function App() {
               )}
 
               {!notifAccessEnabled && (
-                <TouchableOpacity
-                    onPress={requestNotificationAccess}
-                    style={{ backgroundColor: 'rgba(56,189,248,0.1)', padding: 16, borderRadius: 20, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(56,189,248,0.3)', flexDirection: 'row', alignItems: 'center', gap: 12 }}
-                >
-                    <Icon name="bell-ring-outline" size={24} color={C.accent} />
-                    <View style={{ flex: 1 }}>
-                        <Text style={{ color: C.textPrimary, fontSize: 14, fontWeight: '700' }}>Enable Smart Tracking</Text>
-                        <Text style={{ color: C.textSecondary, fontSize: 12 }}>Capture transactions from GPay, PhonePe & more.</Text>
-                    </View>
-                    <Icon name="chevron-right" size={20} color={C.textSecondary} />
-                </TouchableOpacity>
+                <Reveal index={1}>
+                  <SmartTrackingBanner onPress={requestNotificationAccess} theme={theme} />
+                </Reveal>
               )}
 
               {/* Financial Wellness Card */}
@@ -1593,39 +1541,24 @@ export default function App() {
                   >
                     <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
                   </TouchableOpacity>
-                  <WellnessCard scores={scores} theme={theme} />
+                  <Reveal index={2}><WellnessCard scores={scores} theme={theme} /></Reveal>
                 </View>
               )}
 
+              <Reveal index={3}>
+                <QNoticed transactions={transactions} theme={theme} onExplore={() => setShowWowModal(true)} />
+              </Reveal>
+
               {/* Financial Persona Card */}
               {pinnedFeatures.includes('persona') && (
-                <View style={[styles.glassCardHeavy, { padding: 20, marginBottom: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: theme.glassStrong, borderColor: theme.border }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('persona')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={theme.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={[
-                    styles.personaIconBadge,
-                    {
-                      backgroundColor: `${behavioralProfile.persona.color}20`,
-                      borderColor: `${behavioralProfile.persona.color}50`,
-                      shadowColor: behavioralProfile.persona.color,
-                    },
-                  ]}>
-                    <Icon name={behavioralProfile.persona.icon} size={28} color={behavioralProfile.persona.color} />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 14 }}>
-                    <Text style={[styles.personaLabel, { color: theme.textSecondary }]}>YOUR FINANCIAL PERSONA</Text>
-                    <Text style={[styles.personaName, { color: behavioralProfile.persona.color }]}>{behavioralProfile.persona.name}</Text>
-                    <Text style={[styles.personaDesc, { color: theme.textSecondary }]}>{behavioralProfile.persona.desc}</Text>
-                  </View>
-                </View>
+                <Reveal index={4}>
+                  <PersonaCard persona={behavioralProfile.persona} theme={theme} onClose={() => togglePin('persona')} />
+                </Reveal>
               )}
 
               {/* Dynamic Discipline Streaks Card */}
               {pinnedFeatures.includes('streaks') && (
+                <Reveal index={5}>
                 <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
                   <TouchableOpacity
                     onPress={() => togglePin('streaks')}
@@ -1675,10 +1608,12 @@ export default function App() {
                     })
                   )}
                 </View>
+              </Reveal>
               )}
 
               {/* The 24-Hour Rule Card */}
               {pinnedFeatures.includes('vault') && (
+                <Reveal index={6}>
                 <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
                   <TouchableOpacity
                     onPress={() => togglePin('vault')}
@@ -1731,10 +1666,12 @@ export default function App() {
                     })
                   )}
                 </View>
+              </Reveal>
               )}
 
               {/* Behavioral Heatmap */}
               {pinnedFeatures.includes('heatmap') && (
+                <Reveal index={7}>
                 <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
                   <TouchableOpacity
                     onPress={() => togglePin('heatmap')}
@@ -1788,6 +1725,7 @@ export default function App() {
                     </View>
                   </View>
                 </View>
+              </Reveal>
               )}
 
               {/* Digital Subscriptions Card */}
@@ -2162,6 +2100,8 @@ export default function App() {
           mode={mode}
           setMode={(m) => { setMode(m); saveState({ mode: m }); }}
           resetAppData={resetAppData}
+          accountEmail={(session as any)?.email ?? null}
+          onLogout={handleLogout}
           userLabels={userLabels}
           pinnedFeatures={pinnedFeatures}
           togglePin={togglePin}
@@ -2251,13 +2191,7 @@ export default function App() {
       <WowModal visible={showWowModal} onClose={() => setShowWowModal(false)} transactions={transactions} scores={scores} recurringCharges={recurringCharges} monthlyForecast={monthlyForecast} theme={theme} />
       <MonthlyWrapModal visible={showMonthlyWrap} onClose={() => setShowMonthlyWrap(false)} scores={scores} wrapData={monthlyWrapData} wellnessColor={getDynamicScoreColor(scores.wellness, 'higher_is_better', theme)} theme={theme} />
 
-      <View style={styles.bottomNavContainer}>
-        <TouchableOpacity style={styles.tabButton} onPress={() => setActiveTab('dashboard')}><Icon name="view-dashboard-outline" size={24} color={activeTab === 'dashboard' ? C.accent : C.textSecondary} /><Text style={[styles.tabLabel, { color: activeTab === 'dashboard' ? C.accent : C.textSecondary }]}>Home</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.tabButton} onPress={() => setActiveTab('transactions')}><Icon name="swap-horizontal" size={24} color={activeTab === 'transactions' ? C.accent : C.textSecondary} /><Text style={[styles.tabLabel, { color: activeTab === 'transactions' ? C.accent : C.textSecondary }]}>Spend</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.tabButton} onPress={() => setActiveTab('budgets')}><Icon name="chart-pie" size={24} color={activeTab === 'budgets' ? C.accent : C.textSecondary} /><Text style={[styles.tabLabel, { color: activeTab === 'budgets' ? C.accent : C.textSecondary }]}>Budget</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.tabButton} onPress={() => setActiveTab('coach')}><Icon name="robot-outline" size={24} color={activeTab === 'coach' ? C.accent : C.textSecondary} /><Text style={[styles.tabLabel, { color: activeTab === 'coach' ? C.accent : C.textSecondary }]}>Coach</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.tabButton} onPress={() => setActiveTab('settings')}><Icon name="cog-outline" size={24} color={activeTab === 'settings' ? C.accent : C.textSecondary} /><Text style={[styles.tabLabel, { color: activeTab === 'settings' ? C.accent : C.textSecondary }]}>More</Text></TouchableOpacity>
-      </View>
+      <FloatingTabBar active={activeTab as TabId} onChange={(t) => setActiveTab(t)} theme={theme} />
     </View>
   );
 }
@@ -2328,8 +2262,5 @@ const styles = StyleSheet.create({
   quoteBox: { backgroundColor: 'rgba(255,255,255,0.03)', padding: 16, borderRadius: 16, marginBottom: 24, width: '100%' },
   quoteText: { color: "#FFFFFF", fontSize: 14, fontStyle: 'italic', textAlign: 'center' },
   quoteAuthor: { color: "#E0E0E0", fontSize: 12, textAlign: 'right', marginTop: 8 },
-  bottomNavContainer: { position: 'absolute', bottom: 20, left: 20, right: 20, height: 70, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 10, backgroundColor: 'rgba(20, 20, 25, 0.9)', borderRadius: 35, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.12)' },
-  tabButton: { flex: 1, justifyContent: 'center', alignItems: 'center', height: '100%' },
-  tabLabel: { fontSize: 10, fontWeight: '700', marginTop: 4, textTransform: 'uppercase' },
   activeDot: { width: 4, height: 4, borderRadius: 2, marginTop: 4 },
 });

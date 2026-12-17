@@ -1,7 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, Switch } from 'react-native';
+import { onTabBarScroll } from '../components/FloatingTabBar';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, Switch, Modal } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { Theme, THEMES } from '../theme/themes';
+import NotificationSettingsScreen from '../notifications/NotificationSettingsScreen';
+import AppBlockerScreen from './AppBlockerScreen';
 
 interface Props {
   mode: 'strict' | 'liberal' | null;
@@ -15,12 +18,16 @@ interface Props {
   isBiometricEnabled: boolean;
   setIsBiometricEnabled: (v: boolean) => void;
   theme: Theme;
+  accountEmail?: string | null;
+  onLogout?: () => void;
 }
 
 export default function SettingsScreen({
   mode, setMode, resetAppData, userLabels, pinnedFeatures, togglePin,
-  currentThemeId, setTheme, isBiometricEnabled, setIsBiometricEnabled, theme
+  currentThemeId, setTheme, isBiometricEnabled, setIsBiometricEnabled, theme, accountEmail, onLogout
 }: Props) {
+  const [showNotifications, setShowNotifications] = React.useState(false);
+  const [showBlocker, setShowBlocker] = React.useState(false);
   const C = theme;
 
   const handleClearData = () => {
@@ -35,7 +42,7 @@ export default function SettingsScreen({
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: C.bg }]} contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={[styles.container, { backgroundColor: C.bg }]} contentContainerStyle={{ paddingBottom: 150 }} onScroll={onTabBarScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false}>
       <Text style={[styles.headerTitle, { color: C.textPrimary }]}>Settings</Text>
 
       {/* Prestige Themes Card */}
@@ -89,6 +96,60 @@ export default function SettingsScreen({
           </View>
         </View>
       </View>
+
+      {/* Account */}
+      {accountEmail && onLogout ? (
+        <View style={[styles.glassCard, { padding: 20, marginBottom: 16, borderColor: C.border }]}>
+          <Text style={{ color: C.textSecondary, fontSize: 13, marginBottom: 4 }}>Signed in as</Text>
+          <Text style={{ color: C.textPrimary, fontSize: 17, fontWeight: '700' }} accessibilityLabel={`Signed in as ${accountEmail}`}>{accountEmail}</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Log out"
+            activeOpacity={0.7}
+            onPress={() => Alert.alert(
+              'Log out?',
+              'This phone will forget your data and stop sending alerts. Your transactions and labels stay in your account and come back when you log in again. Settings kept only on this phone, such as streak habits, are cleared.',
+              [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: onLogout }]
+            )}
+            style={{ minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginTop: 16 }}>
+            <Text style={{ color: C.textPrimary, fontSize: 15, fontWeight: '700' }}>Log out</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Notifications */}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Notification settings"
+        activeOpacity={0.7}
+        onPress={() => setShowNotifications(true)}
+        style={[styles.glassCard, { padding: 20, marginBottom: 16, borderColor: C.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+        <View style={{ flex: 1, paddingRight: 12 }}>
+          <Text style={{ color: C.textPrimary, fontSize: 17, fontWeight: '700' }}>Notifications</Text>
+          <Text style={{ color: C.textSecondary, fontSize: 14, marginTop: 4 }}>Heads-ups before your biggest spending hours, bills and budgets.</Text>
+        </View>
+        <Icon name="chevron-right" size={24} color={C.textSecondary} />
+      </TouchableOpacity>
+      <Modal visible={showNotifications} animationType="slide" onRequestClose={() => setShowNotifications(false)}>
+        <NotificationSettingsScreen theme={C} onClose={() => setShowNotifications(false)} />
+      </Modal>
+
+      {/* App blocker */}
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Payment lock"
+        activeOpacity={0.7}
+        onPress={() => setShowBlocker(true)}
+        style={[styles.glassCard, { padding: 20, marginBottom: 16, borderColor: C.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+        <View style={{ flex: 1, paddingRight: 12 }}>
+          <Text style={{ color: C.textPrimary, fontSize: 17, fontWeight: '700' }}>Payment lock</Text>
+          <Text style={{ color: C.textSecondary, fontSize: 14, marginTop: 4 }}>Pause GPay, PhonePe and other payment apps in the hours you choose.</Text>
+        </View>
+        <Icon name="chevron-right" size={24} color={C.textSecondary} />
+      </TouchableOpacity>
+      <Modal visible={showBlocker} animationType="slide" onRequestClose={() => setShowBlocker(false)}>
+        <AppBlockerScreen theme={C} onClose={() => setShowBlocker(false)} />
+      </Modal>
 
       {/* Scoring Mode Card */}
       <View style={[styles.glassCard, { padding: 20, marginBottom: 16, borderColor: C.border }]}>
