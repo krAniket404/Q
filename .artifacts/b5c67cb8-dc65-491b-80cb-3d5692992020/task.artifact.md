@@ -1,4 +1,0 @@
-- [x] Update transaction type priority in `smsParser.ts`
-- [x] Update `fromRegex` to support numbers in sender names
-- [x] Add ICICI specific merchant extraction for mixed-keyword debits
-- [x] Verify parsing logic against provided examples
