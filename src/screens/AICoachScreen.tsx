@@ -1,15 +1,18 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, NativeModules, ScrollView, Modal } from 'react-native';
+import { View, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, NativeModules, ScrollView } from 'react-native';
 import { ParsedTransaction } from '../lib/smsParser';
-import { Theme, THEMES } from '../theme/themes';
+import { Theme } from '../theme/themes';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import QCore from '../components/QCore';
+import { Coin } from '../components/Coin';
 import QStatus from '../components/QStatus';
 import Reveal from '../components/Reveal';
+import Sheet from '../components/ui/Sheet';
+import Text from '../components/ui/Text';
 import DiagnosticSteps from '../components/coach/DiagnosticSteps';
 import { buildFacts } from '../lib/coachFacts';
 import { answerQuestion } from '../coach';
 import type { CoachContext } from '../coach';
+import RoundButton from '../components/ui/RoundButton';
 import { Typography } from '../theme/typography';
 import { TypeScale } from '../theme/tokens';
 
@@ -25,66 +28,18 @@ interface Props {
 }
 
 const SUGGESTED_QUESTIONS = [
-  { text: "Roast my spending habits", icon: "fire" },
-  { text: "Why is my impulse score high?", icon: "flash-outline" },
-  { text: "Give me a harsh saving tip", icon: "piggy-bank-outline" },
-  { text: "What is my financial persona?", icon: "incognito" },
-  { text: "How much did I waste on food?", icon: "food-apple-outline" },
-  { text: "Tell me a finance joke", icon: "emoticon-lol-outline" }
+  'Roast my spending habits',
+  'Why is my impulse score high?',
+  'Give me a harsh saving tip',
+  'What is my financial persona?',
+  'How much did I waste on food?',
+  'Tell me a finance joke',
 ];
 
 // PASTE YOUR GEMINI API KEY HERE
 const API_KEY = 'GEMINI_API_HERE';
 
-function createStyles(C: Theme) {
-  return StyleSheet.create({
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, paddingHorizontal: 4 },
-  iconButton: { padding: 8 },
-  headerTitle: { color: C.textPrimary, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-
-  // Empty State
-  emptyStateContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 },
-  emptyStateAvatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(56,189,248,0.1)', borderWidth: 1, borderColor: 'rgba(56,189,248,0.3)', justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
-  emptyStateTitle: { color: C.textPrimary, fontSize: 20, fontWeight: '800', marginBottom: 8 },
-  emptyStateText: { color: C.textSecondary, fontSize: 14, lineHeight: 21, textAlign: 'center', marginBottom: 30 },
-
-  // Suggestions
-  suggestionsWrapper: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  suggestedChip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 980, paddingVertical: 10, paddingHorizontal: 14 },
-  suggestedChipText: { color: C.textPrimary, fontSize: 13, fontWeight: '600' },
-  suggestedChipTextAccent: { color: C.accent, fontSize: 13 },
-  messageBubble: { maxWidth: '85%', padding: 14, borderRadius: 16, marginBottom: 12, flexShrink: 1 },
-  userBubble: { backgroundColor: C.accent, alignSelf: 'flex-end', borderBottomRightRadius: 4 },
-  aiBubble: { backgroundColor: C.glass, borderWidth: 1, borderColor: C.border, alignSelf: 'flex-start', borderBottomLeftRadius: 4 },
-  userText: { color: '#FFFFFF', fontSize: 14, fontWeight: '500' },
-  aiText: { color: C.textPrimary, fontSize: 14, lineHeight: 20 },
-  loadingContainer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12 },
-  loadingText: { color: C.textSecondary, fontSize: 12, marginLeft: 8, fontStyle: 'italic' },
-  inputWrapper: { width: '100%' },
-  inputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.glass, borderWidth: 1, borderColor: C.border, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 8 },
-  input: { flex: 1, color: C.textPrimary, fontSize: 14, maxHeight: 80, paddingVertical: 8 },
-  sendButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.accent, justifyContent: 'center', alignItems: 'center', marginLeft: 8 },
-  sendText: { color: '#FFFFFF', fontSize: 20, fontWeight: 'bold' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: C.border, paddingTop: 24, paddingBottom: 40, maxHeight: '75%' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, marginBottom: 20 },
-  modalTitle: { color: C.textPrimary, fontSize: 20, fontWeight: '800' },
-  closeButton: { color: C.textSecondary, fontSize: 20, fontWeight: 'bold', padding: 8 },
-  historyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)', marginHorizontal: 24 },
-  historyTitle: { color: C.textPrimary, fontSize: 15, fontWeight: '600', marginBottom: 4 },
-  historyDate: { color: C.textSecondary, fontSize: 12 },
-  deleteText: { color: C.danger, fontSize: 12, fontWeight: '700' },
-  sessionsBar: { flexGrow: 0, marginBottom: 12, maxHeight: 40 },
-  sessionChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.05)', marginRight: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  sessionChipActive: { backgroundColor: C.accent, borderColor: C.accent },
-  sessionChipText: { color: C.textSecondary, fontSize: 12, fontWeight: '600' },
-  sessionChipTextActive: { color: '#FFFFFF' }
-});
-}
-
 export default function AICoachScreen({ transactions, scores, theme }: Props) {
-  const C = theme || THEMES.azure;
-  const styles = useMemo(() => createStyles(C), [C]);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -245,95 +200,51 @@ export default function AICoachScreen({ transactions, scores, theme }: Props) {
     if (flatListRef.current) setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
   }, [messages, isLoading]);
 
-  if (isFetchingData) return <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center', alignItems: 'center' }}><ActivityIndicator color={C.accent} size="large" /></View>;
+  if (isFetchingData) return <View style={styles.loading}><ActivityIndicator color={theme.textSecondary} /></View>;
+
+  const iconButton = (icon: string, label: string, onPress: () => void) => <RoundButton icon={icon} label={label} onPress={onPress} theme={theme} size={44} />;
 
   return (
     <KeyboardAvoidingView
-        style={{ flex: 1, marginTop: 20 }}
+        style={styles.wrap}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 120 : 0}
     >
-      <View style={styles.headerRow}>
-        <TouchableOpacity onPress={() => setShowHistory(true)} style={styles.iconButton}>
-          <Icon name="history" size={22} color={C.textSecondary} />
-        </TouchableOpacity>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <QCore state={isLoading ? 'analyzing' : messages.length ? 'insight' : 'idle'} size={40} />
-          <Text style={[styles.headerTitle, { marginLeft: 8 }]}>Q Coach</Text>
-        </View>
-        <TouchableOpacity onPress={startNewChat} style={styles.iconButton}>
-          <Icon name="pencil-plus-outline" size={22} color={C.textSecondary} />
-        </TouchableOpacity>
+      <View style={styles.header}>
+        {iconButton('history', 'Past chats', () => setShowHistory(true))}
+        {messages.length > 0 ? iconButton('plus', 'New chat', startNewChat) : null}
       </View>
 
-      {/* RECENT CHATS ROW (New Feature for continuous conversations) */}
-      {sessions.length > 0 && (
-        <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.sessionsBar}
-            contentContainerStyle={{ paddingHorizontal: 16 }}
-        >
-          <TouchableOpacity onPress={startNewChat} style={[styles.sessionChip, !activeSessionId && styles.sessionChipActive]}>
-             <Icon name="plus" size={14} color={!activeSessionId ? theme.bg : C.accent} />
-             <Text style={[styles.sessionChipText, !activeSessionId && styles.sessionChipTextActive]}>New</Text>
-          </TouchableOpacity>
-          {sessions.map(s => (
-            <TouchableOpacity
-                key={s.id}
-                onPress={() => openChat(s.id)}
-                style={[styles.sessionChip, activeSessionId === s.id && styles.sessionChipActive]}
-            >
-                <Text style={[styles.sessionChipText, activeSessionId === s.id && styles.sessionChipTextActive]} numberOfLines={1}>
-                    {s.title}
-                </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      )}
-
       {messages.length === 0 ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.fill} contentContainerStyle={styles.start} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Reveal index={0}>
-            <View style={{ marginTop: 22, marginBottom: 14 }}>
-              <QCore state="idle" size={104} />
-              <Text style={{ color: C.textPrimary, fontSize: 40, letterSpacing: -1.6, lineHeight: 44, marginTop: 22, fontFamily: Typography.fontFamilyBold }}>Ask Q why.</Text>
-              <Text style={{ color: C.textSecondary, fontSize: TypeScale.body, lineHeight: 25, marginTop: 8, fontFamily: Typography.fontFamilyRegular }}>
-                Sarcastic, funny, and knows your spending habits better than you do.
-              </Text>
-            </View>
+            <Coin size={120} style={styles.coin} />
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>Ask Q why.</Text>
+            <Text style={[styles.body, { color: theme.textSecondary }]}>It knows your spending, and it will be honest about it.</Text>
           </Reveal>
-          {SUGGESTED_QUESTIONS.map((q, i) => (
-            <Reveal key={q.text} index={i + 1}>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={q.text}
-                onPress={() => sendMessage(q.text)}
-                activeOpacity={0.6}
-                style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, borderTopWidth: 1, borderTopColor: C.border }}>
-                <Icon name={q.icon} size={20} color={C.accent} style={{ marginRight: 14 }} />
-                <Text style={{ flex: 1, color: C.textPrimary, fontSize: TypeScale.body + 1, fontFamily: Typography.fontFamilyMedium }}>{q.text}</Text>
-                <Icon name="arrow-top-right" size={18} color={C.textSecondary} />
-              </TouchableOpacity>
-            </Reveal>
-          ))}
+          <Reveal index={1} style={{ ...styles.questions, backgroundColor: theme.glass }}>
+            {SUGGESTED_QUESTIONS.map((q, i) => (
+              <Pressable key={q} accessibilityRole="button" accessibilityLabel={q} onPress={() => sendMessage(q)} style={({ pressed }) => [styles.question, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }, { opacity: pressed ? 0.6 : 1 }]}>
+                <Text style={[styles.body, { color: theme.textPrimary }]}>{q}</Text>
+              </Pressable>
+            ))}
+          </Reveal>
         </ScrollView>
       ) : (
         <FlatList
           ref={flatListRef}
           data={messages}
-          keyExtractor={(item, index) => index.toString()}
-          contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: 20 }}
+          keyExtractor={(_, index) => index.toString()}
+          contentContainerStyle={styles.thread}
+          showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
             item.role === 'user' ? (
-              <View style={{ alignSelf: 'flex-end', maxWidth: '84%', marginTop: 22, marginBottom: 6 }}>
-                <Text style={{ color: C.textSecondary, fontSize: TypeScale.body + 1, lineHeight: 25, textAlign: 'right', fontFamily: Typography.fontFamilyMedium }}>{item.content}</Text>
-              </View>
+              <View style={[styles.mine, { backgroundColor: theme.glassStrong }]}><Text style={[styles.body, { color: theme.textPrimary }]}>{item.content}</Text></View>
             ) : (
               <Reveal>
-                <View style={{ paddingTop: 16, marginTop: 8, borderTopWidth: 1, borderTopColor: C.border }}>
+                <View style={[styles.answer, { backgroundColor: theme.glass }]}>
                   <QStatus text="diagnosis" tone="ai" />
-                  <Text style={{ color: C.textPrimary, fontSize: TypeScale.body + 2, lineHeight: 28, marginTop: 12, fontFamily: Typography.fontFamilyRegular }}>{item.content}</Text>
+                  <Text style={[styles.body, styles.answerText, { color: theme.textPrimary }]}>{item.content}</Text>
                 </View>
               </Reveal>
             )
@@ -341,54 +252,59 @@ export default function AICoachScreen({ transactions, scores, theme }: Props) {
         />
       )}
 
-      {isLoading && <DiagnosticSteps facts={facts} theme={C} />}
+      {isLoading && <DiagnosticSteps facts={facts} theme={theme} />}
 
-      {/* Fix Input Hidden behind bar: margin-bottom and extra space */}
-      <View style={[styles.inputWrapper, { marginBottom: Platform.OS === 'ios' ? 40 : 110, paddingHorizontal: 16, backgroundColor: C.bg }]}>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Ask me anything..."
-            placeholderTextColor={C.textSecondary}
-            value={inputText}
-            onChangeText={setInputText}
-            multiline
-          />
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Send message" style={styles.sendButton} onPress={() => sendMessage()} disabled={isLoading}>
-            <Icon name="send" size={18} color={theme.bg} />
-          </TouchableOpacity>
-        </View>
+      <View style={[styles.inputRow, { backgroundColor: theme.glass, borderColor: theme.borderStrong }]}>
+        <TextInput
+          style={[styles.input, { color: theme.textPrimary }]}
+          placeholder="Ask me anything..."
+          placeholderTextColor={theme.textSecondary}
+          value={inputText}
+          onChangeText={setInputText}
+          multiline
+        />
+        <RoundButton icon="arrow-up" label="Send message" onPress={() => sendMessage()} disabled={isLoading} theme={theme} size={44} />
       </View>
 
-      <Modal animationType="slide" transparent={true} visible={showHistory} onRequestClose={() => setShowHistory(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Chat History</Text>
-              <TouchableOpacity onPress={() => setShowHistory(false)} style={{ padding: 8 }}>
-                <Icon name="close" size={22} color={C.textSecondary} />
-              </TouchableOpacity>
+      <Sheet visible={showHistory} onClose={() => setShowHistory(false)} title="Past chats" theme={theme}>
+        <FlatList
+          style={styles.list}
+          data={sessions}
+          keyExtractor={(item) => item.id}
+          ListEmptyComponent={<Text style={[styles.body, { color: theme.textSecondary }]}>No past chats yet.</Text>}
+          renderItem={({ item }) => (
+            <View style={[styles.history, { borderBottomColor: theme.border }]}>
+              <Pressable accessibilityRole="button" onPress={() => openChat(item.id)} style={styles.fill}>
+                <Text style={{ color: theme.textPrimary, fontSize: TypeScale.body }} numberOfLines={1}>{item.title}</Text>
+                <Text style={[styles.small, { color: theme.textSecondary }]}>{new Date(item.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
+              </Pressable>
+              {iconButton('trash-can-outline', `Delete ${item.title}`, () => deleteChat(item.id))}
             </View>
-            {sessions.length === 0 ? (
-              <Text style={{ color: C.textSecondary, textAlign: 'center', marginTop: 40 }}>No past chats yet.</Text>
-            ) : (
-              <FlatList
-                data={sessions}
-                keyExtractor={(item) => item.id}
-                renderItem={({ item }) => (
-                  <TouchableOpacity style={styles.historyRow} onPress={() => openChat(item.id)}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.historyTitle} numberOfLines={1}>{item.title}</Text>
-                      <Text style={styles.historyDate}>{new Date(item.updatedAt).toLocaleString()}</Text>
-                    </View>
-                    <TouchableOpacity onPress={() => deleteChat(item.id)}><Text style={styles.deleteText}>Delete</Text></TouchableOpacity>
-                  </TouchableOpacity>
-                )}
-              />
-            )}
-          </View>
-        </View>
-      </Modal>
+          )}
+        />
+      </Sheet>
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  wrap: { flex: 1, marginTop: 8 },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  header: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, minHeight: 44 },
+  start: { paddingBottom: 24 },
+  coin: { marginLeft: -6 },
+  title: { fontSize: TypeScale.title, lineHeight: 42, marginTop: 14, marginBottom: 4 },
+  body: { fontSize: TypeScale.body, lineHeight: 24 },
+  small: { fontSize: TypeScale.micro, lineHeight: 19 },
+  questions: { marginTop: 22, borderRadius: 24, paddingHorizontal: 18 },
+  question: { minHeight: 52, justifyContent: 'center' },
+  thread: { paddingBottom: 20 },
+  mine: { alignSelf: 'flex-end', maxWidth: '84%', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 11, marginTop: 16, marginBottom: 10 },
+  answer: { borderRadius: 24, padding: 18 },
+  answerText: { marginTop: 8 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 27, borderWidth: 1, paddingLeft: 20, paddingRight: 5, minHeight: 54, marginBottom: Platform.OS === 'ios' ? 40 : 104 },
+  input: { flex: 1, fontSize: TypeScale.body, maxHeight: 96, paddingVertical: 10, textAlignVertical: 'center', fontFamily: Typography.fontFamilyRegular },
+  list: { flexGrow: 0 },
+  history: { flexDirection: 'row', alignItems: 'center', minHeight: 64, borderBottomWidth: 1 },
+});

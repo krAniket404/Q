@@ -50,7 +50,7 @@ test('Towers show only categories with spending and report taps', async () => {
   await ReactTestRenderer.act(() => {
     r = ReactTestRenderer.create(
       <CategoryTowers categories={['Shopping', 'Bills', 'Health']} spent={{ Shopping: 1192, Bills: 0, Health: 300 }}
-        budgets={{ Shopping: 2000, Bills: 2000, Health: 1000 }} colors={{}} icons={{}} theme={THEMES.q} onSelect={onSelect} />,
+        budgets={{ Shopping: 2000, Bills: 2000, Health: 1000 }} theme={THEMES.q} onSelect={onSelect} />,
     );
   });
   await ReactTestRenderer.act(() => { jest.advanceTimersByTime(1500); });

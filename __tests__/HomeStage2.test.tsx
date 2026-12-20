@@ -50,9 +50,9 @@ test('Reveal, header, banner and persona render', async () => {
   const r = await render(
     <>
       <Reveal index={3}><Text>hello</Text></Reveal>
-      <HomeHeader greeting="Good morning" monthSpend={2022.5} onSettings={() => {}} onWrap={() => {}} theme={theme} />
+      <HomeHeader greeting="Good morning" monthSpend={2022.5} onWrap={() => {}} theme={theme} />
       <SmartTrackingBanner onPress={() => {}} theme={theme} />
-      <PersonaCard persona={{ name: 'The Balanced Spender', desc: 'A healthy mix.', icon: 'scale-balance', color: '#5FD3A2' }} theme={theme} onClose={() => {}} />
+      <PersonaCard persona={{ name: 'The Balanced Spender', desc: 'A healthy mix.' }} theme={theme} />
     </>,
   );
   const json = JSON.stringify(r.toJSON());

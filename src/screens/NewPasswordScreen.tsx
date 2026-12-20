@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import QCore from '../components/QCore';
-import { Palette, TypeScale } from '../theme/tokens';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import AuthHero, { AuthBeams } from '../components/AuthHero';
+import Text from '../components/ui/Text';
+import { GUTTER, Palette, TypeScale } from '../theme/tokens';
 import { Typography } from '../theme/typography';
 import { describeAuthError, updatePassword, validateNewPassword } from '../lib/auth';
 
@@ -27,8 +28,9 @@ export default function NewPasswordScreen({ onDone, onCancel }: Props) {
 
   return (
     <KeyboardAvoidingView style={s.wrap}>
+      <AuthBeams />
       <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-        <View style={s.brand}><QCore state={loading ? 'analyzing' : 'idle'} size={84} /></View>
+        <AuthHero loading={loading} />
         <Text style={s.title} accessibilityRole="header">Choose a new password</Text>
         <Text style={s.sub}>You will stay signed in on this phone.</Text>
         <TextInput accessibilityLabel="New password" placeholder="New password" placeholderTextColor={Palette.smoke} style={s.input}
@@ -43,7 +45,7 @@ export default function NewPasswordScreen({ onDone, onCancel }: Props) {
           </View>
         ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Save new password" accessibilityState={{ disabled: loading, busy: loading }} onPress={submit} disabled={loading} style={[s.cta, loading && { opacity: 0.7 }]}>
-          {loading ? <ActivityIndicator color={Palette.bg} /> : <Text style={s.ctaTxt}>Save new password</Text>}
+          {loading ? <ActivityIndicator color={Palette.ink} /> : <Text style={s.ctaTxt}>Save new password</Text>}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Cancel and log out" onPress={onCancel} style={s.link}><Text style={s.linkTxt}>Cancel</Text></Pressable>
       </ScrollView>
@@ -53,16 +55,15 @@ export default function NewPasswordScreen({ onDone, onCancel }: Props) {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: Palette.bg },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 48 },
-  brand: { alignItems: 'center', marginBottom: 14 },
-  title: { color: Palette.ink, fontSize: 30, letterSpacing: -1, textAlign: 'center', fontFamily: Typography.fontFamilyBold },
-  sub: { color: Palette.silver, fontSize: TypeScale.body, textAlign: 'center', marginTop: 6, marginBottom: 24, fontFamily: Typography.fontFamilyRegular },
-  input: { minHeight: 54, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(255,255,255,0.04)', color: Palette.ink, paddingHorizontal: 16, fontSize: TypeScale.body, marginBottom: 12, fontFamily: Typography.fontFamilyRegular },
-  banner: { borderRadius: 14, borderWidth: 1, borderColor: 'rgba(224,103,90,0.5)', backgroundColor: 'rgba(224,103,90,0.1)', padding: 14, marginTop: 8 },
+  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: GUTTER, paddingVertical: 40 },
+  title: { color: Palette.ink, fontSize: 32, lineHeight: 40, fontFamily: Typography.fontFamilyMedium },
+  sub: { color: Palette.silver, fontSize: TypeScale.body, marginTop: 6, marginBottom: 24, fontFamily: Typography.fontFamilyRegular },
+  input: { minHeight: 52, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: Palette.panel, color: Palette.ink, paddingHorizontal: 20, fontSize: TypeScale.body, marginBottom: 12, fontFamily: Typography.fontFamilyRegular },
+  banner: { borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,148,128,0.45)', backgroundColor: '#1C1312', padding: 14, marginTop: 8 },
   bannerTxt: { color: Palette.ink, fontSize: TypeScale.label, lineHeight: 22, fontFamily: Typography.fontFamilyRegular },
   bannerCode: { color: Palette.smoke, fontSize: TypeScale.micro, marginTop: 6, fontFamily: Typography.fontFamilyRegular },
-  cta: { minHeight: 54, borderRadius: 27, backgroundColor: Palette.ink, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
-  ctaTxt: { color: Palette.bg, fontSize: TypeScale.body, fontFamily: Typography.fontFamilyBold },
+  cta: { minHeight: 52, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', backgroundColor: Palette.glass, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  ctaTxt: { color: Palette.ink, fontSize: TypeScale.body, fontFamily: Typography.fontFamilyMedium },
   link: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   linkTxt: { color: Palette.silver, fontSize: TypeScale.label, fontFamily: Typography.fontFamilyMedium },
 });

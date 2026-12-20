@@ -1,29 +1,20 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { onTabBarScroll } from '../components/FloatingTabBar';
-import { View, Text, TextInput, StyleSheet, ScrollView, Animated, NativeModules, Modal, TouchableOpacity, FlatList } from 'react-native';
+import { View, TextInput, StyleSheet, ScrollView, NativeModules, Pressable, FlatList } from 'react-native';
 import { ParsedTransaction } from '../lib/smsParser';
 import { predictBreachDate } from '../lib/behavioralEngine';
 import { Typography } from '../theme/typography';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { Theme, THEMES } from '../theme/themes';
+import { Theme } from '../theme/themes';
 import PaceHero from '../components/budget/PaceHero';
 import CategoryTowers from '../components/budget/CategoryTowers';
 import Reveal from '../components/Reveal';
+import Card from '../components/ui/Card';
+import ShareBar from '../components/ui/ShareBar';
+import Sheet from '../components/ui/Sheet';
+import Text from '../components/ui/Text';
 import { TypeScale } from '../theme/tokens';
 
 const { SmsModule } = NativeModules;
-
-const CAT_COLORS: { [key: string]: string } = {
-  'Dining & Delivery': '#F59E0B', Groceries: '#84CC16', Shopping: '#8B5CF6', Travel: '#38BDF8',
-  Entertainment: '#EF4444', Bills: '#10B981', Health: '#F97316', Other: '#64748B', Income: '#10B981',
-  'Personal Care': '#EC4899'
-};
-
-const CAT_ICONS: { [key: string]: string } = {
-  'Dining & Delivery': 'food-apple-outline', Groceries: 'cart-outline', Shopping: 'shopping-outline', Travel: 'airplane',
-  Entertainment: 'movie-open-outline', Bills: 'file-document-outline', Health: 'pill', Other: 'package-variant-closed', Income: 'cash-multiple',
-  'Personal Care': 'content-cut'
-};
 
 const DEFAULT_BUDGETS: { [key: string]: number } = {
   'Dining & Delivery': 4000, Groceries: 3000, Shopping: 5000, Travel: 1500,
@@ -32,147 +23,12 @@ const DEFAULT_BUDGETS: { [key: string]: number } = {
 
 const STORAGE_KEY = 'budgets:v1';
 
-function createStyles(C: Theme) {
-  return StyleSheet.create({
-  towerSection: { marginBottom: 34 },
-  sectionHead: { color: C.textPrimary, fontSize: 22, letterSpacing: -0.5, marginBottom: 12, fontFamily: Typography.fontFamilyBold },
-  sectionHint: { color: C.textSecondary, fontSize: TypeScale.micro + 1, marginBottom: 6, fontFamily: Typography.fontFamilyRegular },
-  headerTitle: { color: C.textPrimary, fontSize: 28, fontWeight: '900', letterSpacing: -0.5, marginBottom: 24 },
-
-  glassCard: {
-    backgroundColor: C.glass, borderColor: C.border, borderTopColor: C.glassHighlight,
-    borderWidth: 1, borderRadius: 22, padding: 22, marginBottom: 24,
-    shadowColor: C.shadow, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.28, shadowRadius: 18, elevation: 5,
-  },
-  cardHeaderTitle: { color: C.textSecondary, fontSize: 11, fontWeight: '700', letterSpacing: 1.5, marginBottom: 18 },
-
-  heroCard: {
-    backgroundColor: C.glassStrong, borderColor: C.border, borderTopColor: C.glassHighlight,
-    borderWidth: 1, borderRadius: 26, padding: 24, marginBottom: 24,
-    shadowColor: C.shadow, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.32, shadowRadius: 22, elevation: 7,
-  },
-  heroLabel: { color: C.textSecondary, fontSize: 10, fontWeight: '700', letterSpacing: 1.5, marginBottom: 6 },
-  heroAmount: { color: C.textPrimary, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
-  heroSubtext: { color: C.textSecondary, fontSize: 12, marginTop: 4 },
-  // Unified to the same pill shape (height 7, radius 999) as the meters
-  // and other progress bars elsewhere in the app.
-  heroProgressBg: { height: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginTop: 20, marginBottom: 8 },
-  heroProgressFill: { height: '100%', borderRadius: 999, backgroundColor: C.accent },
-  heroSpentText: { color: C.textSecondary, fontSize: 12, fontWeight: '600' },
-  paceRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.border },
-  paceText: { color: C.textSecondary, fontSize: 12, fontWeight: '600' },
-  paceDivider: { color: C.textSecondary, fontSize: 12, marginHorizontal: 6, opacity: 0.5 },
-
-  stackedBar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginBottom: 20, backgroundColor: 'rgba(255,255,255,0.05)' },
-  legendContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  legendRow: { flexDirection: 'row', justifyContent: 'space-between', width: '48%', marginBottom: 12, alignItems: 'center' },
-  legendDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
-  legendText: { color: C.textSecondary, fontSize: 13 },
-  legendValue: { color: C.textPrimary, fontSize: 13, fontWeight: '700' },
-
-  sectionTitle: { color: C.textSecondary, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginBottom: 16, marginLeft: 4 },
-
-  // Open row with a hairline, not a boxed card.
-  budgetCard: { paddingVertical: 16, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: C.border },
-  budgetHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  // Category icon now sits in a colored circular badge (tinted to that
-  // category's own color) instead of floating as bare emoji text --
-  // matches the icon-badge pattern used for Subscriptions/Forecast cards.
-  categoryIconBadge: {
-    width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginRight: 10,
-  },
-  // categoryIcon style removed - using Icon component now
-  categoryName: { color: C.textPrimary, fontSize: TypeScale.body, fontFamily: Typography.fontFamilyBold },
-  overBadge: {
-    marginLeft: 8, backgroundColor: 'rgba(239,68,68,0.15)', borderRadius: 6,
-    paddingHorizontal: 6, paddingVertical: 2,
-  },
-  overBadgeText: { color: C.danger, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
-
-  budgetInputWrapper: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1, borderColor: C.border, borderTopColor: C.glassHighlight, borderRadius: 10, paddingHorizontal: 10, minWidth: 100,
-  },
-  currencySymbol: { color: C.textSecondary, fontSize: 14, fontWeight: 'bold', marginRight: 4 },
-  budgetInput: { color: '#FFFFFF', fontSize: 15, fontWeight: 'bold', paddingVertical: 8, minWidth: 60, textAlign: 'right' },
-
-  spentText: { fontSize: TypeScale.micro + 1, fontFamily: Typography.fontFamilyBold, marginBottom: 8 },
-  budgetProgressBg: { height: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden' },
-  budgetProgressFill: { height: '100%', borderRadius: 999 },
-
-  // Modal Styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: C.glassStrong,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderTopColor: C.glassHighlight,
-    paddingTop: 24,
-    paddingBottom: 40,
-    maxHeight: '75%',
-    shadowColor: C.shadow, shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.4, shadowRadius: 20, elevation: 10,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    marginBottom: 20,
-  },
-  modalIconBadge: {
-    width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-  },
-  modalTitle: {
-    color: C.textPrimary,
-    fontSize: 19,
-    fontWeight: '800',
-  },
-  closeButtonWrap: {
-    width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  // closeButton style removed - using Icon component now
-  modalTxnRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
-    marginHorizontal: 24,
-  },
-  modalTxnMerchant: {
-    color: C.textPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  modalTxnDate: {
-    color: '#A0A0B0',
-    fontSize: 12,
-  },
-  modalTxnAmount: {
-    color: C.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-});
-}
-
 interface Props {
   transactions: ParsedTransaction[];
   theme: Theme;
 }
 
 export default function BudgetsScreen({ transactions, theme }: Props) {
-  const C = theme || THEMES.azure;
-  const styles = useMemo(() => createStyles(C), [C]);
   const [budgets, setBudgets] = useState<{ [key: string]: number }>(DEFAULT_BUDGETS);
   const [spent, setSpent] = useState<{ [key: string]: number }>({});
   const [loaded, setLoaded] = useState(false);
@@ -229,11 +85,9 @@ export default function BudgetsScreen({ transactions, theme }: Props) {
 
   const totalBudget = Object.values(budgets).reduce((a, b) => a + b, 0);
   const totalSpent = Object.values(spent).reduce((a, b) => a + b, 0);
-  const remaining = totalBudget - totalSpent;
   const monthName = now.toLocaleString('default', { month: 'long' });
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const daysLeft = Math.max(daysInMonth - now.getDate(), 1);
-  const dailyAllowance = remaining > 0 ? remaining / daysLeft : 0;
 
   const updateBudget = (cat: string, value: string) => {
     setBudgets(prev => ({ ...prev, [cat]: parseInt(value) || 0 }));
@@ -251,9 +105,9 @@ export default function BudgetsScreen({ transactions, theme }: Props) {
     .sort((a, b) => b.date.getTime() - a.date.getTime());
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView onScroll={onTabBarScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 150, marginTop: 20 }} showsVerticalScrollIndicator={false}>
-        <Text style={styles.headerTitle}>Budgets</Text>
+    <View style={styles.fill}>
+      <ScrollView onScroll={onTabBarScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>Budgets</Text>
 
         <Reveal index={0}>
           <PaceHero
@@ -263,185 +117,106 @@ export default function BudgetsScreen({ transactions, theme }: Props) {
             daysInMonth={daysInMonth}
             elapsed={(now.getDate() - 1 + now.getHours() / 24) / daysInMonth}
             monthName={monthName}
-            theme={C}
+            theme={theme}
           />
         </Reveal>
 
         <Reveal index={1}>
-          <View style={styles.towerSection}>
-            <Text style={styles.sectionHead}>Where it went</Text>
-            <CategoryTowers
-              categories={sortedCategories}
-              spent={spent}
-              budgets={budgets}
-              colors={CAT_COLORS}
-              icons={CAT_ICONS}
-              theme={C}
-              onSelect={(c) => setViewingCategory(c)}
-            />
-          </View>
+          <Card title="Where it went" sub="The faint bar is your limit. A highlighted bar is over it." glow="ember" at="50% 58%" size="62% 64%" theme={theme}>
+            <CategoryTowers categories={sortedCategories} spent={spent} budgets={budgets} theme={theme} onSelect={setViewingCategory} />
+          </Card>
         </Reveal>
 
-        {/* Monthly Limits */}
-        <Text style={[styles.sectionHead, { marginTop: 10 }]}>Monthly limits</Text>
-        <Text style={styles.sectionHint}>Edit a limit here. Tap a category to see its transactions.</Text>
-
-        {sortedCategories.map(category => {
-          const spentAmount = spent[category] || 0;
-          const budgetAmount = budgets[category] || 1;
-          const rawPercent = (spentAmount / budgetAmount) * 100;
-          const percent = Math.min(rawPercent, 100);
-          const isOver = rawPercent >= 100;
-          const breachDate = predictBreachDate(category, spentAmount, budgetAmount, transactions);
-
-          let progressColor = C.success;
-          if (percent >= 90) progressColor = C.danger;
-          else if (percent >= 70) progressColor = C.warning;
-
-          return (
-            <BudgetCard
-              key={category}
-              category={category}
-              spentAmount={spentAmount}
-              budgetAmount={budgetAmount}
-              percent={percent}
-              isOver={isOver}
-              progressColor={progressColor}
-              breachDate={breachDate}
-              onChangeBudget={(val) => updateBudget(category, val)}
-              onViewTransactions={() => setViewingCategory(category)}
-              theme={theme}
-            />
-          );
-        })}
+        <Reveal index={2}>
+          <Card title="Monthly limits" sub="Tap an amount to change it." theme={theme}>
+            {sortedCategories.map((category, i) => (
+              <LimitRow
+                key={category}
+                category={category}
+                spent={spent[category] || 0}
+                budget={budgets[category] || 0}
+                breachDate={predictBreachDate(category, spent[category] || 0, budgets[category] || 1, transactions)}
+                onChange={val => updateBudget(category, val)}
+                onOpen={() => setViewingCategory(category)}
+                first={i === 0}
+                theme={theme}
+              />
+            ))}
+          </Card>
+        </Reveal>
       </ScrollView>
 
-      {/* Transaction Viewer Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={viewingCategory !== null}
-        onRequestClose={() => setViewingCategory(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={[styles.modalIconBadge, { backgroundColor: `${CAT_COLORS[viewingCategory || 'Other']}22` }]}>
-                  <Icon name={CAT_ICONS[viewingCategory || 'Other']} size={18} color={CAT_COLORS[viewingCategory || 'Other']} />
-                </View>
-                <Text style={styles.modalTitle}>{viewingCategory} Transactions</Text>
+      <Sheet visible={viewingCategory !== null} onClose={() => setViewingCategory(null)} title={viewingCategory || ''} sub="This month" theme={theme}>
+        <FlatList
+          style={styles.list}
+          data={viewingTransactions}
+          keyExtractor={(_, index) => index.toString()}
+          renderItem={({ item }) => (
+            <View style={[styles.txn, { borderBottomColor: theme.border }]}>
+              <View style={styles.fill}>
+                <Text numberOfLines={1} style={[styles.body, { color: theme.textPrimary }]}>{item.merchant || item.bank}</Text>
+                <Text style={[styles.small, { color: theme.textSecondary }]}>{new Date(item.date).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
               </View>
-              <TouchableOpacity style={styles.closeButtonWrap} activeOpacity={0.75} onPress={() => setViewingCategory(null)}>
-                <Icon name="close" size={18} color={C.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <FlatList
-              data={viewingTransactions}
-              keyExtractor={(item, index) => index.toString()}
-              renderItem={({ item }) => (
-                <View style={styles.modalTxnRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.modalTxnMerchant}>{item.merchant || item.bank}</Text>
-                    <Text style={styles.modalTxnDate}>{new Date(item.date).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
-                  </View>
-                  <Text style={styles.modalTxnAmount}>- ₹{Math.round(item.amount).toLocaleString('en-IN')}</Text>
-                </View>
-              )}
-              ListEmptyComponent={
-                <Text style={{ color: C.textSecondary, textAlign: 'center', marginTop: 40 }}>No transactions in this category yet.</Text>
-              }
-            />
-          </View>
-        </View>
-      </Modal>
-
-    </View>
-  );
-}
-
-function BudgetCard({
-  category, spentAmount, budgetAmount, percent, isOver, progressColor, breachDate, onChangeBudget, onViewTransactions, theme
-}: {
-  category: string;
-  spentAmount: number;
-  budgetAmount: number;
-  percent: number;
-  isOver: boolean;
-  progressColor: string;
-  breachDate: string | null;
-  onChangeBudget: (val: string) => void;
-  onViewTransactions: () => void;
-  theme: Theme;
-}) {
-  const C = theme || THEMES.azure;
-  const styles = useMemo(() => createStyles(C), [C]);
-  const widthAnim = useRef(new Animated.Value(0)).current;
-  const [isFocused, setIsFocused] = useState(false);
-
-  useEffect(() => {
-    Animated.timing(widthAnim, {
-      toValue: percent,
-      duration: 500,
-      useNativeDriver: false,
-    }).start();
-  }, [percent]);
-
-  return (
-    <View style={styles.budgetCard}>
-      <View style={styles.budgetHeaderRow}>
-        <TouchableOpacity
-          style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
-          onPress={onViewTransactions}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.categoryIconBadge, { backgroundColor: `${CAT_COLORS[category] || C.textSecondary}1F` }]}>
-            <Icon name={CAT_ICONS[category] || 'package-variant-closed'} size={16} color={CAT_COLORS[category] || C.textSecondary} />
-          </View>
-          <Text style={styles.categoryName}>{category}</Text>
-          {isOver && (
-            <View style={styles.overBadge}>
-              <Text style={styles.overBadgeText}>Over</Text>
+              <Text style={[styles.body, { color: theme.textPrimary }]}>₹{Math.round(item.amount).toLocaleString('en-IN')}</Text>
             </View>
           )}
-        </TouchableOpacity>
-        <View style={[styles.budgetInputWrapper, isFocused && { borderColor: C.accent, backgroundColor: 'rgba(255,255,255,0.08)' }]}>
-          <Text style={styles.currencySymbol}>₹</Text>
-          <TextInput
-            style={styles.budgetInput}
-            value={budgetAmount.toString()}
-            onChangeText={onChangeBudget}
-            keyboardType="number-pad"
-            selectTextOnFocus
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-          />
-        </View>
-      </View>
-
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <Text style={[styles.spentText, { color: progressColor, marginBottom: 0 }]}>
-            {percent.toFixed(0)}% used · ₹{Math.round(spentAmount).toLocaleString('en-IN')} of ₹{budgetAmount.toLocaleString('en-IN')}
-        </Text>
-        {breachDate && !isOver && (
-            <Text style={{ color: C.warning, fontSize: TypeScale.micro, fontFamily: Typography.fontFamilyBold }}>
-                Likely over by {breachDate}
-            </Text>
-        )}
-      </View>
-
-      <View style={styles.budgetProgressBg}>
-        <Animated.View
-          style={[
-            styles.budgetProgressFill,
-            {
-              backgroundColor: progressColor,
-              width: widthAnim.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
-            },
-          ]}
+          ListEmptyComponent={<Text style={[styles.body, { color: theme.textSecondary }]}>Nothing in this category yet.</Text>}
         />
-      </View>
+      </Sheet>
     </View>
   );
 }
+
+function LimitRow({ category, spent, budget, breachDate, onChange, onOpen, first, theme }: {
+  category: string; spent: number; budget: number; breachDate: string | null; onChange: (val: string) => void; onOpen: () => void; first: boolean; theme: Theme;
+}) {
+  const [focused, setFocused] = useState(false);
+  const share = spent / (budget || 1);
+  const over = spent > 0 && share >= 1;
+  const color = over ? theme.danger : share >= 0.9 ? theme.warning : undefined;
+  const note = over ? `₹${Math.round(spent - budget).toLocaleString('en-IN')} over` : breachDate ? `likely over by ${breachDate}` : `${Math.round(Math.min(share, 1) * 100)}%`;
+  return (
+    <View style={[styles.limit, !first && { borderTopWidth: 1, borderTopColor: theme.border }]}>
+      <View style={styles.row}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${category} transactions`} onPress={onOpen} style={styles.name}>
+          <Text numberOfLines={1} style={[styles.body, { color: theme.textPrimary }]}>{category}</Text>
+        </Pressable>
+        <Text style={[styles.body, styles.sign, { color: theme.textSecondary }]}>₹</Text>
+        <TextInput
+          accessibilityLabel={`${category} limit`}
+          style={[styles.input, { color: theme.textPrimary, backgroundColor: theme.glassStrong, borderColor: focused ? theme.textPrimary : 'transparent' }]}
+          value={budget.toString()}
+          onChangeText={onChange}
+          keyboardType="number-pad"
+          selectTextOnFocus
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+        />
+      </View>
+      {spent > 0 ? <ShareBar share={share} color={over ? theme.accent : undefined} theme={theme} /> : null}
+      {spent > 0 ? (
+        <View style={[styles.row, styles.foot]}>
+          <Text style={[styles.small, styles.grow, { color: theme.textSecondary }]}>₹{Math.round(spent).toLocaleString('en-IN')} spent</Text>
+          <Text style={[styles.small, { color: color || (breachDate ? theme.warning : theme.textSecondary) }]}>{note}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  scroll: { paddingBottom: 150, paddingTop: 12 },
+  title: { fontSize: TypeScale.title, lineHeight: 42, marginBottom: 18 },
+  body: { fontSize: TypeScale.body },
+  small: { fontSize: TypeScale.micro, lineHeight: 19 },
+  list: { flexGrow: 0 },
+  txn: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderBottomWidth: 1 },
+  limit: { paddingVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  grow: { flex: 1 },
+  foot: { justifyContent: 'space-between', marginTop: 8, marginBottom: 8 },
+  name: { flex: 1, minHeight: 48, justifyContent: 'center', paddingRight: 12 },
+  sign: { marginRight: 6 },
+  input: { width: 84, height: 40, borderRadius: 20, paddingVertical: 0, paddingHorizontal: 12, fontSize: TypeScale.label, textAlign: 'center', borderWidth: 1, fontFamily: Typography.fontFamilyRegular },
+});

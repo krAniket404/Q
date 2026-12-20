@@ -1,124 +1,20 @@
 import React, { useState, useMemo } from 'react';
 import { onTabBarScroll } from '../components/FloatingTabBar';
 import RhythmDial from '../components/spend/RhythmDial';
+import { CATEGORIES } from '../lib/categorizer';
 import { groupByDay } from '../lib/groupByDay';
+import { lastMonthDebits } from '../lib/rhythm';
 import { TypeScale } from '../theme/tokens';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Modal, SectionList } from 'react-native';
+import { View, StyleSheet, Pressable, ScrollView, SectionList } from 'react-native';
 import { ParsedTransaction } from '../lib/smsParser';
 import { UserBehaviorModel, UserLabel } from '../lib/personalization';
-import { detectAnomaly } from '../lib/anomalyDetector';
-import { Typography } from '../theme/typography';
-import { Theme, THEMES } from '../theme/themes';
+import Card from '../components/ui/Card';
+import Field from '../components/ui/Field';
+import Segmented from '../components/ui/Segmented';
+import Sheet from '../components/ui/Sheet';
+import Text from '../components/ui/Text';
+import { Theme } from '../theme/themes';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-
-const CAT_COLORS: { [key: string]: string } = {
-  Food: '#F59E0B', Groceries: '#84CC16', Shopping: '#8B5CF6', Travel: '#38BDF8',
-  Entertainment: '#EF4444', Bills: '#10B981', Health: '#F97316', Other: '#64748B', Income: '#10B981',
-  'Personal Care': '#EC4899'
-};
-
-const ALL_CATEGORIES = ['Food', 'Groceries', 'Shopping', 'Travel', 'Entertainment', 'Bills', 'Health', 'Personal Care', 'Other'];
-
-function createStyles(C: Theme) {
-  return StyleSheet.create({
-  container: { flex: 1, marginTop: 20 },
-  headerTitle: { color: C.textPrimary, fontSize: 28, fontWeight: '900', letterSpacing: -0.5, marginBottom: 4, fontFamily: Typography.fontFamilyBold },
-  subtleText: { color: C.textSecondary, fontSize: 13, marginBottom: 24, fontFamily: Typography.fontFamilyRegular },
-
-  // Search Bar
-  searchContainer: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 16, paddingHorizontal: 16, marginBottom: 20, height: 52
-  },
-  searchIcon: { marginRight: 12 },
-  searchInput: { flex: 1, color: C.textPrimary, fontSize: 15, fontFamily: Typography.fontFamilyRegular },
-
-  // Category Chips
-  chipScrollView: { flexGrow: 0, marginBottom: 8 },
-  chip: {
-    paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.04)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
-    marginRight: 10
-  },
-  chipActive: { backgroundColor: 'rgba(56,189,248,0.15)', borderColor: 'rgba(56,189,248,0.4)' },
-  chipText: { color: C.textSecondary, fontSize: 13, fontWeight: '600', fontFamily: Typography.fontFamilyMedium },
-  chipTextActive: { color: C.accent, fontWeight: '800', fontFamily: Typography.fontFamilyBold },
-
-  // Transaction Card
-  txnCard: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderColor: 'rgba(255,255,255,0.08)', borderWidth: 1,
-    borderRadius: 20, padding: 18, marginBottom: 14,
-  },
-
-  // Icon Badge (Avatar)
-  txnIconBadge: {
-    width: 44, height: 44, borderRadius: 14,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  avatarText: { fontSize: 18, fontWeight: '900', fontFamily: Typography.fontFamilyBold },
-  txnMerchant: { color: C.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 3, fontFamily: Typography.fontFamilyBold },
-  txnCategory: { color: C.textSecondary, fontSize: 12, fontFamily: Typography.fontFamilyRegular },
-  txnAmount: { fontSize: 15, fontWeight: '800', fontFamily: Typography.fontFamilyBold },
-
-  // Day-by-day list (open canvas, hairlines instead of cards)
-  dayHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 26, paddingBottom: 8 },
-  dayTitle: { color: C.textPrimary, fontSize: TypeScale.label, fontFamily: Typography.fontFamilyBold },
-  dayTotal: { color: C.textSecondary, fontSize: TypeScale.micro + 1, fontFamily: Typography.fontFamilyMedium },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 68, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.border },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  avatarTxt: { fontSize: 16, fontFamily: Typography.fontFamilyBold },
-  rowMerchant: { color: C.textPrimary, fontSize: TypeScale.body, fontFamily: Typography.fontFamilyBold },
-  rowSub: { color: C.textSecondary, fontSize: TypeScale.micro + 1, marginTop: 2, fontFamily: Typography.fontFamilyRegular },
-  rowAmount: { fontSize: TypeScale.body, letterSpacing: -0.3, fontFamily: Typography.fontFamilyBold },
-  rowTag: { fontSize: TypeScale.micro - 1, marginTop: 2, fontFamily: Typography.fontFamilyBold },
-  menuBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
-
-  // Action Buttons
-  txnActionRow: {
-    flexDirection: 'row', gap: 10, marginTop: 14, paddingTop: 14,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)',
-  },
-  actionPill: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    paddingVertical: 8, borderRadius: 980, borderWidth: 1,
-    backgroundColor: 'rgba(255,255,255,0.02)',
-  },
-  actionPillText: { fontSize: 12, fontWeight: '700' },
-
-  // Labeled State
-  labeledContainer: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
-  },
-  currentLabelText: { color: C.textSecondary, fontSize: 13, fontWeight: '600', flex: 1, marginLeft: 4 },
-  changeText: { color: C.accent, fontSize: 12, fontWeight: '700' },
-
-  // Category Edit Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
-  modalContent: {
-    backgroundColor: '#1A1A1A', borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', paddingTop: 24, paddingBottom: 40,
-    paddingHorizontal: 24, maxHeight: '70%'
-  },
-  modalTitle: { color: '#FFF', fontSize: 20, fontWeight: '800', marginBottom: 4, fontFamily: Typography.fontFamilyBold },
-  modalSubtitle: { color: '#A0A0B0', fontSize: 14, marginBottom: 24, fontFamily: Typography.fontFamilyRegular },
-  catOption: {
-    flexDirection: 'row', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 16,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 12, marginBottom: 10
-  },
-  catOptionText: { color: '#FFF', fontSize: 15, fontWeight: '600', fontFamily: Typography.fontFamilyMedium },
-  closeBtn: { alignItems: 'center', marginTop: 16, padding: 10 },
-  closeBtnText: { color: '#A0A0B0', fontSize: 14, fontWeight: '600', fontFamily: Typography.fontFamilyMedium },
-  menuOption: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)',
-    padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)'
-  },
-  menuIconBox: { width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-  menuOptionText: { color: C.textPrimary, fontSize: 15, fontWeight: '600' }
-});
-}
 
 interface Props {
   transactions: ParsedTransaction[];
@@ -133,233 +29,144 @@ interface Props {
   handleLabelTransaction: (txn: ParsedTransaction, isImpulsive: boolean) => void;
   onSetCategory: (txnId: string, category: string) => void;
   handleToggleEmergency: (txnId: string) => void;
+  unsorted?: number;
+  onSort?: () => void;
 }
 
 export default function TransactionsScreen({
-    transactions, mode, userLabels, labeledTxnIds, worthItTxnIds, emergencyTxnIds, avgAmount, model, theme, handleLabelTransaction, onSetCategory, handleToggleEmergency
+    transactions, mode, userLabels, labeledTxnIds, worthItTxnIds, emergencyTxnIds, avgAmount, model, theme, handleLabelTransaction, onSetCategory, handleToggleEmergency, unsorted = 0, onSort
 }: Props) {
-  const C = theme || THEMES.azure;
-  const styles = useMemo(() => createStyles(C), [C]);
+  const [view, setView] = useState<'list' | 'rhythm'>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
   const [editingTxn, setEditingTxn] = useState<ParsedTransaction | null>(null);
   const [activeMenuTxn, setActiveMenuTxn] = useState<ParsedTransaction | null>(null);
 
-  const categories = ['All', 'Food', 'Groceries', 'Shopping', 'Travel', 'Entertainment', 'Bills', 'Health', 'Personal Care', 'Other'];
+  const categories = ['All', ...CATEGORIES];
 
   const filteredTxns = transactions.filter(t => {
     const matchesSearch = (t.merchant || t.bank).toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = activeFilter === 'All' || t.category === activeFilter;
+    const matchesCategory = activeFilter === 'All' || (t.category || 'Other') === activeFilter;
     return matchesSearch && matchesCategory;
   });
 
-  const sections = useMemo(() => groupByDay(filteredTxns), [filteredTxns]);
+  const sections = useMemo(() => (view === 'list' ? groupByDay(filteredTxns) : []), [filteredTxns, view]);
+  const enough = useMemo(() => lastMonthDebits(transactions).length >= 5, [transactions]);
   const fmtTime = (v: any) => { const d = new Date(v); const h = d.getHours(); return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
+  const option = (icon: string, label: string, onPress: () => void) => (
+    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.option, { borderBottomColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
+      <Icon name={icon} size={20} color={theme.textSecondary} />
+      <Text style={[styles.body, { color: theme.textPrimary }]}>{label}</Text>
+    </Pressable>
+  );
+  const closeMenuThen = (act: (t: ParsedTransaction) => void) => () => { const t = activeMenuTxn; setActiveMenuTxn(null); if (t) { act(t); } };
+
   return (
-    <View style={{ flex: 1, marginTop: 20 }}>
+    <View style={styles.fill}>
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id!}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 150 }}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
         onScroll={onTabBarScroll}
         scrollEventThrottle={16}
         ListHeaderComponent={
           <View>
-            <Text style={styles.headerTitle}>Spend</Text>
-            <Text style={styles.subtleText}>{filteredTxns.length} transactions</Text>
-
-            <RhythmDial transactions={transactions} theme={C} />
-
-            {/* Search Bar */}
-            <View style={styles.searchContainer}>
-              <Icon name="magnify" size={20} color={C.textSecondary} style={styles.searchIcon} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search merchants…"
-                placeholderTextColor={C.textSecondary}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-            </View>
-
-            {/* Category Chips */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScrollView} contentContainerStyle={{ paddingRight: 24 }}>
-              {categories.map(cat => (
-                <TouchableOpacity key={cat} style={[styles.chip, activeFilter === cat && styles.chipActive]} onPress={() => setActiveFilter(cat)}>
-                  <Text style={[styles.chipText, activeFilter === cat && styles.chipTextActive]}>{cat}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>Spend</Text>
+            <Segmented options={[{ id: 'list', label: 'Purchases' }, { id: 'rhythm', label: 'Rhythm' }]} value={view} onChange={setView} theme={theme} style={styles.views} />
+            {view === 'rhythm' ? (enough ? <RhythmDial transactions={transactions} theme={theme} /> : (
+              <Card title="Your money has a rhythm." theme={theme}><Text style={[styles.small, { color: theme.textSecondary }]}>Q shows it here after five purchases in 30 days.</Text></Card>
+            )) : (
+              <>
+                <Field theme={theme} placeholder="Search merchants" value={searchQuery} onChangeText={setSearchQuery} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
+                  {categories.map(cat => {
+                    const on = activeFilter === cat;
+                    return (
+                      <Pressable key={cat} accessibilityRole="radio" accessibilityLabel={`Show ${cat}`} accessibilityState={{ selected: on }} onPress={() => setActiveFilter(cat)} hitSlop={4}
+                        style={[styles.chip, { borderColor: on ? theme.borderStrong : theme.border }, on && { backgroundColor: theme.glassHighlight }]}>
+                        <Text style={[styles.small, { color: on ? theme.textPrimary : theme.textSecondary }]}>{cat}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+                {unsorted > 0 && onSort ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Sort your payees" onPress={onSort} style={({ pressed }) => [styles.sort, { backgroundColor: theme.glassStrong, opacity: pressed ? 0.7 : 1 }]}>
+                    <Text style={[styles.body, styles.fill, { color: theme.textPrimary }]}>Sort {unsorted} {unsorted === 1 ? 'payee' : 'payees'} into categories</Text>
+                    <Icon name="chevron-right" size={22} color={theme.textPrimary} />
+                  </Pressable>
+                ) : null}
+              </>
+            )}
           </View>
         }
-        ListEmptyComponent={<Text style={[styles.subtleText, { marginTop: 24 }]}>No transactions match.</Text>}
+        ListEmptyComponent={view === 'list' ? <Text style={[styles.body, styles.empty, { color: theme.textSecondary }]}>No transactions match.</Text> : null}
         renderSectionHeader={({ section }) => (
-          <View style={styles.dayHeader}>
-            <Text style={styles.dayTitle}>{section.title}</Text>
-            {section.total > 0 ? <Text style={styles.dayTotal}>₹{section.total.toLocaleString('en-IN')} spent</Text> : null}
+          <View style={styles.day}>
+            <Text style={[styles.grow, styles.small, { color: theme.textSecondary }]}>{section.title}</Text>
+            {section.total > 0 ? <Text style={[styles.small, { color: theme.textSecondary }]}>₹{section.total.toLocaleString('en-IN')}</Text> : null}
           </View>
         )}
         renderItem={({ item, index, section }) => {
           const name = item.merchant || item.bank || '?';
           const category = item.category || (item.type === 'credit' ? 'Income' : 'Other');
-          const accentColor = item.type === 'credit' ? CAT_COLORS.Income : (CAT_COLORS[category] || CAT_COLORS.Other);
-          const isLabeled = labeledTxnIds.includes(item.id!);
-          const isWorthIt = worthItTxnIds.includes(item.id!);
-          const isEmergency = (emergencyTxnIds || []).includes(item.id!);
-          const last = index === section.data.length - 1;
-
+          const tags = [
+            labeledTxnIds.includes(item.id!) ? (worthItTxnIds.includes(item.id!) ? 'Worth it' : 'Impulse') : null,
+            (emergencyTxnIds || []).includes(item.id!) ? 'Emergency' : null,
+          ].filter(Boolean).join(' · ');
           return (
-            <View style={[styles.row, last && { borderBottomWidth: 0 }, isEmergency && { borderLeftWidth: 2, borderLeftColor: C.danger, paddingLeft: 10 }]}>
-              <View style={[styles.avatar, { backgroundColor: `${accentColor}1F` }]}>
-                <Text style={[styles.avatarTxt, { color: accentColor }]}>{name.charAt(0).toUpperCase()}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${name}`} onPress={() => setActiveMenuTxn(item)}
+              style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.glassStrong : theme.glass }, index === 0 ? styles.first : { borderTopWidth: 1, borderTopColor: theme.border }, index === section.data.length - 1 && styles.last]}>
+              <View style={styles.fill}>
+                <Text style={[styles.body, { color: theme.textPrimary }]} numberOfLines={1}>{name}</Text>
+                <Text style={[styles.small, { color: theme.textSecondary }]} numberOfLines={1}>{category} · {fmtTime(item.date)}{tags ? ` · ${tags}` : ''}</Text>
               </View>
-              <View style={{ flex: 1, marginLeft: 14 }}>
-                <Text style={styles.rowMerchant} numberOfLines={1}>{name}</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>{category} · {fmtTime(item.date)}</Text>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[styles.rowAmount, { color: item.type === 'credit' ? C.success : C.textPrimary }]}>
-                  {item.type === 'credit' ? '+' : '−'}₹{Math.round(item.amount).toLocaleString('en-IN')}
-                </Text>
-                {isLabeled ? (
-                  <Text style={[styles.rowTag, { color: isWorthIt ? C.success : C.danger }]}>{isWorthIt ? 'Worth it' : 'Impulse'}</Text>
-                ) : null}
-              </View>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Options for ${name}`} onPress={() => setActiveMenuTxn(item)} style={styles.menuBtn}>
-                <Icon name="dots-vertical" size={22} color={C.textSecondary} />
-              </TouchableOpacity>
-            </View>
+              <Text style={[styles.body, { color: item.type === 'credit' ? theme.success : theme.textPrimary }]}>{item.type === 'credit' ? '+' : ''}₹{Math.round(item.amount).toLocaleString('en-IN')}</Text>
+            </Pressable>
           );
         }}
       />
 
-      {/* Category Edit Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={editingTxn !== null}
-        onRequestClose={() => setEditingTxn(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Change Category</Text>
-            <Text style={styles.modalSubtitle}>Classify "{editingTxn?.merchant || editingTxn?.bank}"</Text>
+      <Sheet visible={editingTxn !== null} onClose={() => setEditingTxn(null)} title="Category" sub={editingTxn?.merchant || editingTxn?.bank} theme={theme}>
+        <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
+          {CATEGORIES.map(cat => option(editingTxn?.category === cat ? 'check' : 'circle-small', cat, () => { if (editingTxn) { onSetCategory(editingTxn.id!, cat); } setEditingTxn(null); }))}
+        </ScrollView>
+      </Sheet>
 
-            <ScrollView style={{ width: '100%' }} showsVerticalScrollIndicator={false}>
-              {ALL_CATEGORIES.map(cat => (
-                <TouchableOpacity
-                  key={cat}
-                  style={[
-                    styles.catOption,
-                    editingTxn?.category === cat && { backgroundColor: 'rgba(56,189,248,0.15)', borderColor: 'rgba(56,189,248,0.4)' }
-                  ]}
-                  onPress={() => {
-                    if (editingTxn) onSetCategory(editingTxn.id!, cat);
-                    setEditingTxn(null);
-                  }}
-                >
-                  <Text style={styles.catOptionText}>{cat}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <TouchableOpacity style={styles.closeBtn} onPress={() => setEditingTxn(null)}>
-              <Text style={styles.closeBtnText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Action Sheet Modal (Fix #1) */}
-      <Modal
-        animationType="fade"
-        transparent={true}
-        visible={activeMenuTxn !== null}
-        onRequestClose={() => setActiveMenuTxn(null)}
-      >
-        <TouchableOpacity
-            style={styles.modalOverlay}
-            activeOpacity={1}
-            onPress={() => setActiveMenuTxn(null)}
-        >
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>{activeMenuTxn?.merchant || activeMenuTxn?.bank}</Text>
-                <Text style={styles.modalSubtitle}>₹{Math.round(activeMenuTxn?.amount || 0).toLocaleString('en-IN')}</Text>
-              </View>
-              <TouchableOpacity onPress={() => setActiveMenuTxn(null)}>
-                <Icon name="close" size={24} color={C.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={{ gap: 12 }}>
-              {/* Category Change Shortcut */}
-              <TouchableOpacity
-                style={styles.menuOption}
-                onPress={() => {
-                  const txn = activeMenuTxn;
-                  setActiveMenuTxn(null);
-                  setTimeout(() => setEditingTxn(txn), 300);
-                }}
-              >
-                <View style={[styles.menuIconBox, { backgroundColor: 'rgba(56,189,248,0.1)' }]}>
-                  <Icon name="tag-outline" size={20} color={C.accent} />
-                </View>
-                <Text style={styles.menuOptionText}>Change Category</Text>
-              </TouchableOpacity>
-
-              {/* Emergency Toggle */}
-              {activeMenuTxn?.type === 'debit' && (
-                <TouchableOpacity
-                  style={styles.menuOption}
-                  onPress={() => {
-                    handleToggleEmergency(activeMenuTxn!.id!);
-                    setActiveMenuTxn(null);
-                  }}
-                >
-                  <View style={[styles.menuIconBox, { backgroundColor: 'rgba(239,68,68,0.1)' }]}>
-                    <Icon name={emergencyTxnIds.includes(activeMenuTxn.id!) ? "alert-circle" : "alert-circle-outline"} size={20} color={C.danger} />
-                  </View>
-                  <Text style={[styles.menuOptionText, { color: C.danger }]}>
-                    {emergencyTxnIds.includes(activeMenuTxn.id!) ? 'Remove Emergency Flag' : 'Mark as Emergency'}
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {/* Worth It / Impulsive (Liberal mode only) */}
-              {mode === 'liberal' && activeMenuTxn?.type === 'debit' && (
-                <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
-                  <TouchableOpacity
-                    style={[styles.menuOption, { flex: 1 }]}
-                    onPress={() => {
-                      handleLabelTransaction(activeMenuTxn!, false);
-                      setActiveMenuTxn(null);
-                    }}
-                  >
-                    <Icon name="check-circle-outline" size={18} color={C.success} />
-                    <Text style={[styles.menuOptionText, { fontSize: 13, color: C.success }]}>Worth It</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.menuOption, { flex: 1 }]}
-                    onPress={() => {
-                      handleLabelTransaction(activeMenuTxn!, true);
-                      setActiveMenuTxn(null);
-                    }}
-                  >
-                    <Icon name="flash-outline" size={18} color={C.warning} />
-                    <Text style={[styles.menuOptionText, { fontSize: 13, color: C.warning }]}>Impulse</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
+      <Sheet visible={activeMenuTxn !== null} onClose={() => setActiveMenuTxn(null)} title={activeMenuTxn?.merchant || activeMenuTxn?.bank || ''} sub={`₹${Math.round(activeMenuTxn?.amount || 0).toLocaleString('en-IN')}`} theme={theme}>
+        {option('tag-outline', 'Change category', closeMenuThen(t => { setTimeout(() => setEditingTxn(t), 300); }))}
+        {activeMenuTxn?.type === 'debit' ? option('alert-circle-outline', emergencyTxnIds.includes(activeMenuTxn.id!) ? 'Not an emergency' : 'Mark as emergency', closeMenuThen(t => handleToggleEmergency(t.id!))) : null}
+        {mode === 'liberal' && activeMenuTxn?.type === 'debit' ? (
+          <>
+            {option('check', 'Worth it', closeMenuThen(t => handleLabelTransaction(t, false)))}
+            {option('flash-outline', 'Impulse', closeMenuThen(t => handleLabelTransaction(t, true)))}
+          </>
+        ) : null}
+      </Sheet>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  sort: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderRadius: 24, paddingHorizontal: 18, marginTop: 14 },
+  scroll: { paddingTop: 12, paddingBottom: 150 },
+  title: { fontSize: TypeScale.title, lineHeight: 42, marginBottom: 18 },
+  views: { marginBottom: 12 },
+  body: { fontSize: TypeScale.body },
+  small: { fontSize: TypeScale.micro, lineHeight: 19 },
+  list: { flexGrow: 0 },
+  chips: { flexGrow: 0, marginHorizontal: -17, marginTop: 2 },
+  chipRow: { paddingHorizontal: 17, gap: 8 },
+  chip: { height: 40, borderRadius: 20, borderWidth: 1, paddingHorizontal: 16, justifyContent: 'center' },
+  empty: { marginTop: 24 },
+  grow: { flex: 1 },
+  day: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 22, paddingBottom: 8, paddingHorizontal: 18 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, paddingHorizontal: 18 },
+  first: { borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  last: { borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, borderBottomWidth: 1 },
+});

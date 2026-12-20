@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import QCore from '../components/QCore';
-import { Palette, TypeScale } from '../theme/tokens';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import AuthHero, { AuthBeams } from '../components/AuthHero';
+import Segmented from '../components/ui/Segmented';
+import Text from '../components/ui/Text';
+import { GUTTER, Palette, TypeScale } from '../theme/tokens';
+import { THEMES } from '../theme/themes';
 import { Typography } from '../theme/typography';
 import { describeAuthError, resendConfirmation, sendPasswordReset, signInUser, signUpUser, validateCredentials } from '../lib/auth';
 
@@ -83,8 +86,9 @@ export default function AuthScreen() {
   if (pending) {
     return (
       <KeyboardAvoidingView style={s.wrap}>
+      <AuthBeams />
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-          <View style={s.brand}><QCore state="idle" size={84} /><Text style={s.wordmark} accessibilityRole="header">Q</Text></View>
+          <AuthHero />
           <Text style={s.title}>Check your email</Text>
           <Text style={s.sub}>{`We sent a link to ${pending}. Open it on this phone and Q will sign you in.`}</Text>
           {error ? <View style={s.banner} accessibilityRole="alert"><Text style={s.bannerTxt}>{error.message}</Text>{error.code ? <Text style={s.bannerCode}>{`Details: ${error.code}`}</Text> : null}</View> : null}
@@ -102,22 +106,14 @@ export default function AuthScreen() {
 
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <AuthBeams />
       <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={s.brand}>
-          <QCore state={loading ? 'analyzing' : 'idle'} size={84} />
-          <Text style={s.wordmark} accessibilityRole="header">Q</Text>
-        </View>
+        <AuthHero loading={loading} />
         <Text style={s.title}>{title}</Text>
         <Text style={s.sub}>{sub}</Text>
 
         {mode !== 'reset' ? (
-          <View style={s.seg} accessibilityRole="tablist">
-            {(['login', 'signup'] as const).map(m => (
-              <Pressable key={m} accessibilityRole="tab" accessibilityLabel={m === 'login' ? 'Log in mode' : 'Sign up mode'} accessibilityState={{ selected: mode === m }} onPress={() => switchTo(m)} style={[s.segBtn, mode === m && s.segOn]}>
-                <Text style={[s.segTxt, mode === m && s.segTxtOn]}>{m === 'login' ? 'Log in' : 'Sign up'}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <Segmented options={[{ id: 'login', label: 'Log in', name: 'Log in mode' }, { id: 'signup', label: 'Sign up', name: 'Sign up mode' }]} value={mode} onChange={switchTo} theme={THEMES.q} style={s.seg} />
         ) : null}
 
         <TextInput
@@ -167,7 +163,7 @@ export default function AuthScreen() {
         {info ? <View style={[s.banner, s.bannerOk]} accessibilityLiveRegion="polite"><Text style={s.bannerTxt}>{info}</Text></View> : null}
 
         <Pressable accessibilityRole="button" accessibilityLabel={cta} accessibilityState={{ disabled: loading, busy: loading }} onPress={submit} disabled={loading} style={[s.cta, loading && { opacity: 0.7 }]}>
-          {loading ? <ActivityIndicator color={Palette.bg} /> : <Text style={s.ctaTxt}>{cta}</Text>}
+          {loading ? <ActivityIndicator color={Palette.ink} /> : <Text style={s.ctaTxt}>{cta}</Text>}
         </Pressable>
 
         {mode === 'login' ? (
@@ -187,26 +183,20 @@ export default function AuthScreen() {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: Palette.bg },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 48 },
-  brand: { alignItems: 'center', marginBottom: 14 },
-  wordmark: { color: Palette.ink, fontSize: 34, marginTop: 8, fontFamily: Typography.fontFamilyBold },
-  title: { color: Palette.ink, fontSize: 32, letterSpacing: -1, textAlign: 'center', fontFamily: Typography.fontFamilyBold },
-  sub: { color: Palette.silver, fontSize: TypeScale.body, textAlign: 'center', marginTop: 6, marginBottom: 24, fontFamily: Typography.fontFamilyRegular },
-  seg: { flexDirection: 'row', borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', padding: 3, marginBottom: 18 },
-  segBtn: { flex: 1, minHeight: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: Palette.ink },
-  segTxt: { color: Palette.silver, fontSize: TypeScale.label, fontFamily: Typography.fontFamilyBold },
-  segTxtOn: { color: Palette.bg },
-  input: { minHeight: 54, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(255,255,255,0.04)', color: Palette.ink, paddingHorizontal: 16, fontSize: TypeScale.body, marginBottom: 12, fontFamily: Typography.fontFamilyRegular },
+  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: GUTTER, paddingVertical: 40 },
+  title: { color: Palette.ink, fontSize: 32, lineHeight: 40, fontFamily: Typography.fontFamilyMedium },
+  sub: { color: Palette.silver, fontSize: TypeScale.body, marginTop: 6, marginBottom: 24, fontFamily: Typography.fontFamilyRegular },
+  seg: { marginBottom: 14 },
+  input: { minHeight: 52, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: Palette.panel, color: Palette.ink, paddingHorizontal: 20, fontSize: TypeScale.body, marginBottom: 12, fontFamily: Typography.fontFamilyRegular },
   pwRow: { flexDirection: 'row', alignItems: 'center' },
   showBtn: { minWidth: 64, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginLeft: 4 },
-  showTxt: { color: Palette.emerald, fontSize: TypeScale.label, fontFamily: Typography.fontFamilyBold },
-  banner: { borderRadius: 14, borderWidth: 1, borderColor: 'rgba(224,103,90,0.5)', backgroundColor: 'rgba(224,103,90,0.1)', padding: 14, marginTop: 14 },
-  bannerOk: { borderColor: 'rgba(95,211,162,0.5)', backgroundColor: 'rgba(95,211,162,0.1)' },
+  showTxt: { color: Palette.silver, fontSize: TypeScale.label, fontFamily: Typography.fontFamilyMedium },
+  banner: { borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,148,128,0.45)', backgroundColor: '#1C1312', padding: 14, marginTop: 14 },
+  bannerOk: { borderColor: 'rgba(255,255,255,0.16)', backgroundColor: Palette.panel },
   bannerTxt: { color: Palette.ink, fontSize: TypeScale.label, lineHeight: 22, fontFamily: Typography.fontFamilyRegular },
   bannerCode: { color: Palette.smoke, fontSize: TypeScale.micro, marginTop: 6, fontFamily: Typography.fontFamilyRegular },
-  cta: { minHeight: 54, borderRadius: 27, backgroundColor: Palette.ink, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
-  ctaTxt: { color: Palette.bg, fontSize: TypeScale.body, fontFamily: Typography.fontFamilyBold },
+  cta: { minHeight: 52, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', backgroundColor: Palette.glass, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  ctaTxt: { color: Palette.ink, fontSize: TypeScale.body, fontFamily: Typography.fontFamilyMedium },
   link: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   linkTxt: { color: Palette.silver, fontSize: TypeScale.label, fontFamily: Typography.fontFamilyMedium },
 });

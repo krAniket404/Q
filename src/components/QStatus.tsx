@@ -1,38 +1,23 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import Text from './ui/Text';
 import { Palette, TypeScale } from '../theme/tokens';
-import { Typography } from '../theme/typography';
-import { useReduceMotion } from '../hooks/useReduceMotion';
 
 type Tone = 'ok' | 'warn' | 'alert' | 'ai';
-const TONE: Record<Tone, string> = { ok: Palette.emerald, warn: Palette.amber, alert: Palette.red, ai: Palette.ai };
+const TONE: Record<Tone, string> = { ok: Palette.on, warn: Palette.amber, alert: Palette.red, ai: Palette.ink };
 
-/** The small recurring "Q ● found a pattern" line that introduces an insight. */
+/** The small line that introduces something Q worked out: one dot, a few words. */
 export default function QStatus({ text, tone = 'ok' }: { text: string; tone?: Tone }) {
-  const still = useReduceMotion();
-  const o = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    o.setValue(1);
-    if (still) { return undefined; }
-    const l = Animated.loop(Animated.sequence([
-      Animated.timing(o, { toValue: 0.25, duration: 1200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.timing(o, { toValue: 1, duration: 1200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-    ]));
-    l.start();
-    return () => l.stop();
-  }, [still, o]);
   return (
     <View style={styles.row} accessible accessibilityLabel={`Q ${text}`}>
-      <Text style={styles.q}>Q</Text>
-      <Animated.View style={[styles.dot, { backgroundColor: TONE[tone], opacity: o }]} />
-      <Text style={styles.text}>{text.toUpperCase()}</Text>
+      <View style={[styles.dot, { backgroundColor: TONE[tone] }]} />
+      <Text style={styles.text}>{text.charAt(0).toUpperCase() + text.slice(1)}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  q: { color: Palette.ink, fontSize: TypeScale.label, fontFamily: Typography.fontFamilyHeavy, marginRight: 8 },
-  dot: { width: 6, height: 6, borderRadius: 3, marginRight: 8 },
-  text: { color: Palette.smoke, fontSize: TypeScale.micro, letterSpacing: 1, fontFamily: Typography.fontFamilyMedium },
+  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 9 },
+  text: { flexShrink: 1, color: Palette.ink, fontSize: TypeScale.micro, lineHeight: 19 },
 });

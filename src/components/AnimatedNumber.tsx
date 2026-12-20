@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Text, Animated } from 'react-native';
+import { Animated } from 'react-native';
+import Text from './ui/Text';
 
 interface Props {
   value: number;

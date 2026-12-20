@@ -1,12 +1,27 @@
-# Q theme (matches the website)
+# Q theme: glow cards
 
-- `src/theme/tokens.ts`: palette, type scale (min 13px for readable text), glass levels, QCore state behavior.
-- `src/theme/themes.ts`: new default theme `q` ("Q Intelligence"). Existing themes are untouched; users who already picked one keep it.
-- `src/theme/typography.ts`: Manrope. Files in `android/app/src/main/res/font`. iOS needs the same .ttf files added to the Xcode target + `UIAppFonts` in Info.plist (not done; iOS falls back to the system font, as it did with Lato).
-- `src/components/QCore.tsx`: the recurring orb. States: idle, analyzing, noticed, warning, insight, success. Core `Animated` API only (no new native modules). Respects the OS reduce-motion setting.
-- `src/components/QStatus.tsx`: the small "Q ● found a pattern" line.
-- `src/components/Glass.tsx`: four glass levels without a blur module (cheap on low-end Android).
-- `src/components/WellnessCard.tsx`: first screen moved over (QCore + QStatus + Glass).
+A near-black room, one lit metal coin, and a few cards that glow at the rim with a dark pool inside. Type is thin, white and rounded. The style guide is the `glow-card-ui` skill in `.claude/skills`.
 
-To revert the font only: set the three `fontFamily*` values in `typography.ts` back to `lato_regular` / `lato_bold`.
-Tests: `npx jest __tests__/QTheme.test.tsx` (needs `@react-native/jest-preset`, which the repo's jest.config.js references but package.json does not list).
+## Rules
+
+- **Colour is identity, not status.** Each metric keeps one glow everywhere: wellness sage, subscriptions orchid, forecast and budget cobalt, savings and "where it went" ember, streaks amber, 24-hour rule plum, repeat payments slate, persona and "noticed" dusk. Problems are stated in words.
+- Glow cards are for numbers and charts. Lists, forms and settings use flat `theme.glass` panels.
+- On a glow card all text is `textPrimary`. Grey and coloured text are too faint on the rim.
+- The hot colour (`theme.accent`) marks the bar or dot to look at: the peak day, an impulse, over the limit. Say nearby what it means.
+- Home tiles show one number each and open a sheet with the rest. Add detail to the sheet, not the tile.
+- Sentence case, never all caps. Text people need to read is 13px or larger.
+
+## Files
+
+- `src/theme/glows.ts`: the glows. `tokens.ts`, `themes.ts`, `typography.ts`: colours, sizes, fonts. Theme `q` is the default; the other themes keep their own background and accent, and the monochrome one gets grey glows.
+- `src/components/ui/`: `Text` (use instead of React Native's), `Card` (`glow="sage"` or flat), `FanGauge`, `ShareBar`, `Money`, `Button`, `RoundButton`, `Segmented`, `Toggle`, `Stepper`, `Field`, `Sheet`, `DetailHeader`.
+- `src/components/Coin.tsx`: the coin, the light beams behind it and the floating tag. `QCore` is the coin as a status mark.
+- `src/components/home/InsightCards.tsx`: the swipeable "What Q sees" cards, one figure each.
+- `src/lib/spindles.ts`: the mirrored bars of the 30-day chart.
+- `src/lib/homeCards.ts`: what Home can show, the order and the default set. People still on an old default move to the new one once; any other selection is kept.
+
+Glows use `experimental_backgroundImage`, which is built into React Native. It is marked experimental, so keep it inside `glows.ts` and `Coin.tsx` (the tab bar fade is the one other use).
+
+## Fonts
+
+Nunito in four static weights (SIL OFL, see `NUNITO_LICENSE.txt`), cut from the full family because the usual web download has no rupee sign. Files are in `android/app/src/main/res/font` and are registered by name in `MainApplication.kt`; without that, Android silently uses the system font. A new font needs a native rebuild. iOS needs the same .ttf files in the Xcode target and `UIAppFonts` in Info.plist. That is not done, so iOS falls back to the system font.

@@ -63,11 +63,11 @@ test('Coach: empty state, asking a question, diagnosis, answer', async () => {
   await ReactTestRenderer.act(async () => { roast.props.onPress(); await Promise.resolve(); });
   await ReactTestRenderer.act(async () => { jest.advanceTimersByTime(100); await Promise.resolve(); });
   t = allText(r!);
-  expect(t).toContain('reading your data'.toUpperCase());      // diagnostic steps are visible while waiting
+  expect(t).toContain('Reading your data');      // diagnostic steps are visible while waiting
   expect(t).toContain('7 transactions');
   await ReactTestRenderer.act(async () => { jest.advanceTimersByTime(1500); await Promise.resolve(); await Promise.resolve(); });
   t = allText(r!);
-  expect(t).toContain('DIAGNOSIS');                             // the answer arrives as a diagnosis block
+  expect(t).toContain('Diagnosis');                             // the answer arrives as a diagnosis block
   expect(t).not.toContain('Writing the answer');
   await ReactTestRenderer.act(() => r!.unmount());
 });
@@ -85,8 +85,7 @@ test('Coach screen: a specific question gets a computed answer, not a generic li
   await ReactTestRenderer.act(async () => { jest.advanceTimersByTime(1500); await Promise.resolve(); });
   const input = r!.root.findAll(n => n.props.placeholder === 'Ask me anything...')[0];
   await ReactTestRenderer.act(async () => { input.props.onChangeText('how many times did I use uber'); await Promise.resolve(); });
-  const send = r!.root.findAll(n => typeof n.props.onPress === 'function' && n.props.disabled !== true && JSON.stringify(n.props.style ?? '').includes('sendButton'))[0]
-    || r!.root.findAll(n => n.props.accessibilityLabel === 'Send message')[0];
+  const send = r!.root.findAll(n => n.props.accessibilityLabel === 'Send message' && typeof n.props.onPress === 'function')[0];
   expect(send).toBeTruthy();
   await ReactTestRenderer.act(async () => { send.props.onPress(); await Promise.resolve(); await Promise.resolve(); });
   await ReactTestRenderer.act(async () => { jest.advanceTimersByTime(2000); await Promise.resolve(); await Promise.resolve(); });

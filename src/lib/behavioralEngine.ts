@@ -150,6 +150,26 @@ export interface SubscriptionLeak {
   reason: string;
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+/** Two charges a billing period apart: about a month or about a year, with room for short months and weekends. */
+const billingGap = (a: ParsedTransaction, b: ParsedTransaction) => {
+  const days = Math.round(Math.abs(a.date.getTime() - b.date.getTime()) / DAY);
+  return (days >= 26 && days <= 35) || (days >= 355 && days <= 375);
+};
+
+/**
+ * Did a subscription get dearer? Only charges that behave like one count, so a second, bigger purchase at a shop is not a price rise.
+ * A known service needs its last two charges a billing period apart. Any other merchant needs at least three charges, all a
+ * billing period apart, at one steady price until the latest. `sorted` is newest first.
+ */
+function priceWentUp(sorted: ParsedTransaction[], merchant: string): boolean {
+  if (sorted.length < 2 || !(sorted[0].amount > sorted[1].amount * 1.05)) { return false; }
+  if (isKnownSubscription(merchant)) { return billingGap(sorted[0], sorted[1]); }
+  if (!merchant || /^unknown/i.test(merchant.trim()) || sorted.length < 3) { return false; }
+  const earlier = sorted.slice(1).map(t => t.amount);
+  return Math.max(...earlier) <= Math.min(...earlier) * 1.05 && sorted.every((t, i) => i === 0 || billingGap(sorted[i - 1], t));
+}
+
 export function detectSubscriptionLeaks(transactions: ParsedTransaction[], worthItTxnIds: string[] = []): SubscriptionResult {
   const recurringMap: { [key: string]: ParsedTransaction[] } = {};
 
@@ -169,7 +189,7 @@ export function detectSubscriptionLeaks(transactions: ParsedTransaction[], worth
       const sorted = [...group].sort((a, b) => b.date.getTime() - a.date.getTime());
       const latestAmt = sorted[0].amount;
       const previousAmt = sorted[1]?.amount || latestAmt;
-      const hasPriceIncrease = latestAmt > previousAmt * 1.05; // 5% buffer
+      const hasPriceIncrease = priceWentUp(sorted, group[0].merchant);
 
       // Cycle Detection: Check for roughly 30-day or 365-day intervals
       let hasCycle = false;

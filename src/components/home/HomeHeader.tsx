@@ -1,46 +1,45 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { StyleSheet, View } from 'react-native';
 import AnimatedNumber from '../AnimatedNumber';
+import { Coin, FloatingTag } from '../Coin';
+import Money from '../ui/Money';
+import RoundButton from '../ui/RoundButton';
+import Text from '../ui/Text';
 import { Theme } from '../../theme/themes';
-import { Typography } from '../../theme/typography';
 import { TypeScale } from '../../theme/tokens';
+import { Typography } from '../../theme/typography';
 
-interface Props { greeting: string; monthSpend: number; onSettings: () => void; onWrap: () => void; theme: Theme; }
+interface Props { greeting: string; monthSpend: number; todaySpend?: number; onWrap: () => void; theme: Theme }
 
-/** Open-canvas header: the month's spend is the hero number, with no box around it. */
-export default function HomeHeader({ greeting, monthSpend, onSettings, onWrap, theme }: Props) {
+/** The opening of the app: the coin, what was spent today hanging on it, and the month's total as the one big number. */
+export default function HomeHeader({ greeting, monthSpend, todaySpend, onWrap, theme }: Props) {
   return (
-    <View style={styles.row}>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.greeting, { color: theme.textSecondary }]}>{greeting}</Text>
-        <Text style={[styles.amount, { color: theme.textPrimary }]} accessibilityLabel={`Spent this month: ${Math.round(monthSpend)} rupees`}>
-          ₹<AnimatedNumber value={Math.round(monthSpend)} duration={900} />
-        </Text>
-        <Text style={[styles.caption, { color: theme.textSecondary }]}>spent this month</Text>
+    <View style={styles.wrap}>
+      <View style={styles.row}>
+        <Text style={[styles.greeting, { color: theme.textPrimary }]}>{greeting}</Text>
+        <RoundButton icon="calendar-month-outline" label="Open monthly wrap" onPress={onWrap} theme={theme} />
       </View>
-      <View style={styles.actions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Open settings" onPress={onSettings}
-          style={({ pressed }) => [styles.iconBtn, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
-          <Icon name="tune-variant" size={20} color={theme.textSecondary} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Open monthly wrap" onPress={onWrap}
-          style={({ pressed }) => [styles.wrap, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
-          <Icon name="gift-outline" size={18} color={theme.textPrimary} />
-          <Text style={[styles.wrapText, { color: theme.textPrimary }]}>Wrap</Text>
-        </Pressable>
+      <View style={styles.hero}>
+        <Coin size={208} style={styles.coin} />
+        {todaySpend === undefined ? null : <FloatingTag style={styles.tag}>{todaySpend > 0 ? `₹${Math.round(todaySpend).toLocaleString('en-IN')} today` : 'Nothing spent today'}</FloatingTag>}
+        <View style={styles.claim}>
+          <Money size={TypeScale.hero} theme={theme} accessibilityLabel={`Spent this month: ${Math.round(monthSpend)} rupees`}>
+            <AnimatedNumber value={Math.round(monthSpend)} duration={700} />
+          </Money>
+          <Text style={[styles.caption, { color: theme.textPrimary }]}>spent this month</Text>
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 4, marginBottom: 22 },
-  greeting: { fontSize: TypeScale.label, fontFamily: Typography.fontFamilyMedium },
-  amount: { fontSize: 46, letterSpacing: -2, marginTop: 2, fontFamily: Typography.fontFamilyLight },
-  caption: { fontSize: TypeScale.micro, marginTop: -2, fontFamily: Typography.fontFamilyMedium },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  iconBtn: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  wrap: { minHeight: 46, borderRadius: 23, borderWidth: 1, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wrapText: { fontSize: TypeScale.label, fontFamily: Typography.fontFamilyBold },
+  wrap: { marginBottom: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  greeting: { flex: 1, fontSize: TypeScale.lead, fontFamily: Typography.fontFamilyMedium },
+  hero: { height: 250, justifyContent: 'flex-end' },
+  coin: { position: 'absolute', right: 8, top: 6 },
+  tag: { right: 4, top: 22 },
+  claim: { maxWidth: '86%' },
+  caption: { fontSize: TypeScale.lead, lineHeight: 27, fontFamily: Typography.light },
 });

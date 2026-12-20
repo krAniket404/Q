@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
 
 /** The calm screen shown instead of a paused app. Built in code so it needs no layout files. */
 class BlockedActivity : Activity() {
@@ -50,13 +51,15 @@ class BlockedActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+    private fun font(id: Int): Typeface = ResourcesCompat.getFont(this, id) ?: Typeface.DEFAULT
+
     private fun text(s: String, size: Float, bold: Boolean, color: Int): TextView {
         val t = TextView(this)
         t.text = s
         t.textSize = size
         t.setTextColor(color)
         t.gravity = Gravity.CENTER
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        t.typeface = font(if (bold) R.font.nunito_medium else R.font.nunito_regular)
         return t
     }
 
@@ -68,7 +71,10 @@ class BlockedActivity : Activity() {
         b.minHeight = dp(52)
         val bg = GradientDrawable()
         bg.cornerRadius = dp(28).toFloat()
-        if (filled) { bg.setColor(Color.WHITE); b.setTextColor(Color.parseColor("#0B0F14")) } else { bg.setColor(Color.TRANSPARENT); bg.setStroke(dp(1), Color.parseColor("#55FFFFFF")); b.setTextColor(Color.WHITE) }
+        bg.setColor(Color.parseColor(if (filled) "#283432" else "#2E2D33"))
+        if (filled) bg.setStroke(dp(1), Color.parseColor("#24FFFFFF"))
+        b.setTextColor(Color.WHITE)
+        b.typeface = font(R.font.nunito_medium)
         b.background = bg
         return b
     }
@@ -78,11 +84,11 @@ class BlockedActivity : Activity() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.gravity = Gravity.CENTER
-        root.setBackgroundColor(Color.parseColor("#0B0F14"))
+        root.setBackgroundColor(Color.parseColor("#020203"))
         root.setPadding(dp(32), dp(48), dp(32), dp(48))
 
         root.addView(text("Q paused $label", 28f, true, Color.WHITE))
-        val body = text("You asked Q to keep this closed right now. It opens again when your block ends.", 16f, false, Color.parseColor("#B8C0CC"))
+        val body = text("You asked Q to keep this closed right now. It opens again when your block ends.", 16f, false, Color.parseColor("#C7C7C9"))
         body.setPadding(0, dp(14), 0, dp(32))
         root.addView(body)
 
@@ -92,7 +98,7 @@ class BlockedActivity : Activity() {
 
         val used = Blocker.passesUsedToday(this)
         val left = if (cfg == null) 0 else cfg.maxPasses - used
-        val note = text("", 14f, false, Color.parseColor("#B8C0CC"))
+        val note = text("", 14f, false, Color.parseColor("#C7C7C9"))
         note.setPadding(0, dp(20), 0, dp(8))
         val need = button("I really need it", false)
         val gap = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)

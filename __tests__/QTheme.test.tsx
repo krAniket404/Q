@@ -3,16 +3,16 @@ import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import QCore from '../src/components/QCore';
 import QStatus from '../src/components/QStatus';
-import Glass from '../src/components/Glass';
+import Card from '../src/components/ui/Card';
 import WellnessCard, { coreStateFor } from '../src/components/WellnessCard';
 import { THEMES } from '../src/theme/themes';
-import { CoreStates, TypeScale } from '../src/theme/tokens';
+import { QCoreState, TypeScale } from '../src/theme/tokens';
 
 jest.setTimeout(30000); // first render after a cold Babel cache is slow
 beforeAll(() => { jest.useFakeTimers(); });
 afterAll(() => { jest.useRealTimers(); });
 
-const states = Object.keys(CoreStates) as (keyof typeof CoreStates)[];
+const states: QCoreState[] = ['idle', 'analyzing', 'noticed', 'warning', 'insight', 'success'];
 
 test.each(states)('QCore renders in %s state', async state => {
   let r: ReactTestRenderer.ReactTestRenderer;
@@ -23,10 +23,10 @@ test.each(states)('QCore renders in %s state', async state => {
   await ReactTestRenderer.act(() => r!.unmount());
 });
 
-test('QStatus and Glass render', async () => {
+test('QStatus and Card render', async () => {
   let r: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(() => {
-    r = ReactTestRenderer.create(<Glass level={4}><QStatus text="found a time pattern" tone="ai" /></Glass>);
+    r = ReactTestRenderer.create(<Card title="Test" glow="sage" theme={THEMES.q}><QStatus text="found a time pattern" tone="ai" /></Card>);
   });
   expect(r!.toJSON()).toBeTruthy();
   await ReactTestRenderer.act(() => r!.unmount());

@@ -1,7 +1,12 @@
 pluginManagement {
-    System.setProperty("ANDROID_USER_HOME", "C:/android_home")
-    System.setProperty("user.home", "C:/android_home")
-    System.setProperty("android.prefs.root", "C:/android_home")
+    if (System.getProperty("os.name").toLowerCase().contains("windows")) {
+        System.setProperty("ANDROID_USER_HOME", "C:/android_home")
+        System.setProperty("user.home", "C:/android_home")
+        System.setProperty("android.prefs.root", "C:/android_home")
+    } else {
+        // gradle.properties sets a Windows-only path for this; ignore it elsewhere.
+        System.clearProperty("ANDROID_USER_HOME")
+    }
     includeBuild("../node_modules/@react-native/gradle-plugin")
 }
 plugins { id("com.facebook.react.settings") }

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import QStatus from '../QStatus';
+import Text from '../ui/Text';
 import Reveal from '../Reveal';
 import { Fact } from '../../lib/coachFacts';
 import { Theme } from '../../theme/themes';
@@ -20,14 +21,13 @@ export default function DiagnosticSteps({ facts, theme }: { facts: Fact[]; theme
   }, [facts, reduce]);
 
   return (
-    <View style={[styles.wrap, { borderColor: theme.border }]} accessible accessibilityLiveRegion="polite" accessibilityLabel="Q is reading your data">
+    <View style={[styles.wrap, { backgroundColor: theme.glass }]} accessible accessibilityLiveRegion="polite" accessibilityLabel="Q is reading your data">
       <QStatus text="reading your data" tone="ai" />
       {facts.slice(0, shown).map((f, i) => (
         <Reveal key={f.label + i}>
           <View style={styles.row}>
-            <View style={[styles.dot, { backgroundColor: theme.success }]} />
             <Text style={[styles.line, { color: theme.textSecondary }]}>
-              <Text style={{ color: theme.textPrimary, fontFamily: Typography.fontFamilyBold }}>{f.label}</Text>
+              <Text style={{ color: theme.textPrimary, fontFamily: Typography.fontFamilyMedium }}>{f.label}</Text>
               {`  ${f.detail}`}
             </Text>
           </View>
@@ -39,9 +39,8 @@ export default function DiagnosticSteps({ facts, theme }: { facts: Fact[]; theme
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginHorizontal: 4, marginBottom: 10, paddingTop: 14, borderTopWidth: 1 },
+  wrap: { marginBottom: 12, padding: 18, borderRadius: 24 },
   row: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 8 },
-  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 8, marginRight: 10 },
-  line: { flex: 1, fontSize: TypeScale.micro + 2, lineHeight: 21, fontFamily: Typography.fontFamilyRegular },
-  writing: { fontSize: TypeScale.micro + 2, marginTop: 10, fontFamily: Typography.fontFamilyMedium },
+  line: { flex: 1, fontSize: TypeScale.label, lineHeight: 21, fontFamily: Typography.fontFamilyRegular },
+  writing: { fontSize: TypeScale.label, marginTop: 10 },
 });

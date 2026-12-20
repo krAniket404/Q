@@ -1,3 +1,5 @@
+import { Palette } from './tokens';
+
 export interface Theme {
   id: string;
   name: string;
@@ -15,28 +17,30 @@ export interface Theme {
   warning: string;
   danger: string;
   purple: string;
+  on: string;      // gauges and switches
   shadow: string;
 }
 
 export const THEMES: { [key: string]: Theme } = {
-  // Q Intelligence: black / off-white / silver with one restrained emerald accent. Matches the website.
+  // Q Intelligence: near-black room, white type, smoky green glass. Colour lives in the glow cards (see glows.ts).
   q: {
     id: 'q',
     name: 'Q Intelligence',
-    bg: '#0A0A09',
-    accent: '#5FD3A2',
-    secondary: '#B9B8B2',
-    textPrimary: '#ECEBE6',
-    textSecondary: '#B9B8B2',
-    glass: 'rgba(255,255,255,0.05)',
-    glassStrong: 'rgba(255,255,255,0.08)',
-    glassHighlight: 'rgba(255,255,255,0.26)',
-    border: 'rgba(255,255,255,0.09)',
-    borderStrong: 'rgba(255,255,255,0.14)',
-    success: '#5FD3A2',
-    warning: '#E0A84F',
-    danger: '#E0675A',
-    purple: '#8FB4E8',
+    bg: Palette.bg,
+    accent: Palette.hot,
+    secondary: Palette.silver,
+    textPrimary: Palette.ink,
+    textSecondary: Palette.silver,
+    glass: Palette.panel,
+    glassStrong: Palette.glass,
+    glassHighlight: Palette.glassLit,
+    border: 'rgba(255,255,255,0.10)',
+    borderStrong: 'rgba(255,255,255,0.16)',
+    success: Palette.mint,
+    warning: Palette.amber,
+    danger: Palette.red,
+    purple: Palette.silver,
+    on: Palette.on,
     shadow: '#000000',
   },
   azure: {
@@ -56,6 +60,7 @@ export const THEMES: { [key: string]: Theme } = {
     warning: '#F59E0B',
     danger: '#EF4444',
     purple: '#8B5CF6',
+    on: '#38BDF8',
     shadow: '#000000',
   },
   emerald: {
@@ -75,6 +80,7 @@ export const THEMES: { [key: string]: Theme } = {
     warning: '#FBBF24',
     danger: '#F87171',
     purple: '#A78BFA',
+    on: '#10B981',
     shadow: '#000000',
   },
   gold: {
@@ -94,6 +100,7 @@ export const THEMES: { [key: string]: Theme } = {
     warning: '#F59E0B',
     danger: '#EF4444',
     purple: '#8B5CF6',
+    on: '#FBBF24',
     shadow: '#000000',
   },
   amethyst: {
@@ -113,6 +120,7 @@ export const THEMES: { [key: string]: Theme } = {
     warning: '#F59E0B',
     danger: '#EF4444',
     purple: '#C084FC',
+    on: '#8B5CF6',
     shadow: '#000000',
   },
   none: {
@@ -132,6 +140,7 @@ export const THEMES: { [key: string]: Theme } = {
     warning: '#F5F5F2',
     danger: '#EF4444',
     purple: '#F5F5F2',
+    on: '#F5F5F2',
     shadow: '#000000',
   }
 };

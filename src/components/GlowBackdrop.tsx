@@ -1,22 +1,9 @@
-// src/components/GlowBackdrop.tsx
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Image, StyleSheet } from 'react-native';
 
-export default function GlowBackdrop({ color, size = 220 }: { color: string; size?: number }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFillObject,
-        { alignItems: 'center', justifyContent: 'center' },
-      ]}
-    >
-      <View style={[styles.ring, { width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity: 0.10 }]} />
-      <View style={[styles.ring, { width: size * 0.7, height: size * 0.7, borderRadius: (size * 0.7) / 2, backgroundColor: color, opacity: 0.14, position: 'absolute' }]} />
-    </View>
-  );
+/** Warm light from the upper left, behind everything. Dim enough that off-white text stays readable on it. */
+export default function GlowBackdrop() {
+  return <Image source={require('../assets/glow.png')} resizeMode="stretch" style={styles.glow} accessible={false} />;
 }
 
-const styles = StyleSheet.create({
-  ring: { position: 'absolute' },
-});
+const styles = StyleSheet.create({ glow: { position: 'absolute', top: 0, left: 0, width: '100%', height: 460 } });

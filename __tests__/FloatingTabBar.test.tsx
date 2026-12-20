@@ -4,7 +4,8 @@ import ReactTestRenderer from 'react-test-renderer';
 jest.setTimeout(30000);
 jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icon');
 
-import FloatingTabBar, { getTabBarVisible, onTabBarScroll, setTabBarVisible, TAB_BAR_CLEARANCE } from '../src/components/FloatingTabBar';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import FloatingTabBar, { getTabBarVisible, stretchFor, onTabBarScroll, setTabBarVisible, TAB_BAR_CLEARANCE } from '../src/components/FloatingTabBar';
 import { THEMES } from '../src/theme/themes';
 
 beforeAll(() => { jest.useFakeTimers(); });
@@ -52,4 +53,29 @@ test('hiding the bar drives the slide animation without errors', async () => {
 
 test('content clearance is larger than the bar height', () => {
   expect(TAB_BAR_CLEARANCE).toBeGreaterThanOrEqual(66 + 14);
+});
+
+// Native animations do not report back in Jest, so this uses reduced motion: same landing spots, no glide.
+test('with reduced motion the bubble goes straight to the active tab, undeformed', async () => {
+  let r: ReactTestRenderer.ReactTestRenderer;
+  const spy = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  const bar = (active: any) => <FloatingTabBar active={active} onChange={() => {}} theme={THEMES.q} />;
+  await ReactTestRenderer.act(() => { r = ReactTestRenderer.create(bar('dashboard')); });
+  await ReactTestRenderer.act(() => { r!.root.findAll(n => n.props.accessibilityRole === 'tablist')[0].props.onLayout({ nativeEvent: { layout: { width: 360 } } }); });
+  const shape = () => {
+    const n = r!.root.findAll(v => { const s = StyleSheet.flatten(v.props.style) as any; return s?.width === 72 && s?.transform?.length === 3; })[0];
+    return (StyleSheet.flatten(n.props.style) as any).transform.map((t: any) => { const v: any = Object.values(t)[0]; return typeof v === 'object' ? v.__getValue() : v; });
+  };
+  expect(shape()).toEqual([0, 1, 1]);
+  for (const [tab, i] of [['transactions', 1], ['settings', 4], ['dashboard', 0]] as const) {
+    await ReactTestRenderer.act(() => { r!.update(bar(tab)); });
+    expect(shape()).toEqual([i * 72, 1, 1]);
+  }
+  spy.mockRestore();
+  await ReactTestRenderer.act(() => r!.unmount());
+});
+
+test('longer trips stretch the bubble more, up to half its width', () => {
+  expect(stretchFor(1)).toBeLessThan(stretchFor(-2));
+  expect(stretchFor(4)).toBe(0.5);
 });

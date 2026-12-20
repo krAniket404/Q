@@ -84,10 +84,15 @@ test('Spend screen renders grouped rows and the dial', async () => {
         avgAmount={300} model={{} as any} theme={THEMES.q} handleLabelTransaction={() => {}} onSetCategory={() => {}} handleToggleEmergency={() => {}} />,
     );
   });
-  const text = allText(r!);
+  let text = allText(r!);
   expect(text).toContain('Spend');
-  expect(text).toContain('Your money has a rhythm.');
   expect(text).toContain('Yesterday');
+  expect(text).not.toContain('Impulse activity');      // the dial has its own tab now, so the list comes first
+  const rhythm = r!.root.findAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === 'Rhythm' && typeof n.props.onPress === 'function')[0];
+  await ReactTestRenderer.act(() => { rhythm.props.onPress(); });
+  text = allText(r!);
+  expect(text).toContain('Your money has a rhythm.');
   expect(text).toContain('Impulse activity');
+  expect(text).not.toContain('Yesterday');
   await ReactTestRenderer.act(() => r!.unmount());
 });

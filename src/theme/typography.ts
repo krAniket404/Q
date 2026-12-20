@@ -1,11 +1,10 @@
-// Manrope (SIL OFL, see docs/MANROPE_LICENSE.txt). Files live in android/app/src/main/res/font.
-// On iOS these names only resolve once the .ttf files are added to the Xcode target and Info.plist
-// (UIAppFonts); until then iOS falls back to the system font, as it did with Lato.
+// Nunito, one rounded family in four weights. Keep it light: hierarchy comes from size first, then weight.
+// Each weight is its own file, so pick a family here and never set fontWeight or fontStyle.
+// The files live in android/app/src/main/res/font and are registered in MainApplication.kt. On iOS these names only resolve
+// once the .ttf files are added to the Xcode target and Info.plist (UIAppFonts); until then iOS uses the system font.
 export const Typography = {
-  fontFamilyRegular: 'manrope_regular',
-  fontFamilyMedium: 'manrope_medium',
-  fontFamilyBold: 'manrope_bold',
-  fontFamilyLight: 'manrope_light',
-  fontFamilyExtraLight: 'manrope_extralight',
-  fontFamilyHeavy: 'manrope_extrabold',
+  light: 'nunito_light',
+  fontFamilyRegular: 'nunito_regular',
+  fontFamilyMedium: 'nunito_medium',
+  fontFamilyBold: 'nunito_semibold',
 };

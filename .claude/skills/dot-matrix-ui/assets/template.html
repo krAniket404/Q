@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dot-matrix UI template</title>
+<link href="https://fonts.googleapis.com/css2?family=Doto:ROND,wght@100,400..900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root {
+  --glow-hot: #fee5bf; --glow: #e9be93; --glow-fade: #a28571; --umber: #523f32; --ground: #252525;
+  --panel-warm: #181818; --panel-cool: #0b0e11;
+  --hi: #f2f2f0; --mid: #8f9192; --lo: #4b4d4f; --hairline: #3a3c3e;
+  --accent: #ff4014; --ok: #6fcf7f;
+  --display: 'Doto', 'Share Tech Mono', ui-monospace, monospace;
+  --label: 'Share Tech Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  min-height: 100vh; color: var(--hi); font: 15px/1.3 var(--label);
+  background:
+    radial-gradient(70rem 34rem at 0 0, var(--glow-hot), var(--glow) 28%, transparent 75%),
+    linear-gradient(180deg, var(--glow-fade), var(--umber) 34rem, var(--ground) 70rem) var(--ground);
+}
+main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 40px; }
+.display { font-family: var(--display); font-weight: 800; font-variation-settings: 'ROND' 100; line-height: 1; }
+/* Dark ink on the glow: the reference uses white here, which is too faint to read. */
+header { color: #1d1612; margin-bottom: 32px; }
+h1 { font-size: 52px; }
+header p { margin-top: 10px; font-size: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+.card {
+  min-height: 330px; padding: 20px; border-radius: 18px; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, var(--panel-warm), var(--panel-cool));
+  box-shadow: inset 0 1px 0 #ffffff12, 0 2px 3px #0008, 0 16px 28px -8px #000a;
+}
+.head { display: flex; gap: 10px; align-items: baseline; text-transform: uppercase; font-size: 15px; font-weight: 400; }
+.head > :last-child:not(h2) { margin-left: auto; }
+.head h2 { font: inherit; }
+.hero { font-size: 46px; margin-top: 14px; }
+.hero.word { font-size: 32px; } /* words are wider than figures */
+.art { flex: 1; display: grid; place-items: center; padding: 14px 0; }
+.art svg { width: 100%; max-height: 170px; display: block; overflow: visible; }
+.foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.cap { color: var(--mid); text-transform: uppercase; font-size: 13px; }
+.num { font-size: 26px; margin-top: 4px; }
+.accent { color: var(--accent); }
+.pill { border: 1px solid var(--hairline); border-radius: 99px; padding: 6px 14px; }
+.led::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--accent); }
+.dot-hi { fill: var(--hi); } .dot-mid { fill: var(--mid); } .dot-lo { fill: var(--lo); } .dot-accent { fill: var(--accent); }
+footer { margin-top: 40px; font-size: 20px; text-transform: uppercase; }
+.caret { color: var(--accent); animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 class="display">FIELD STATION</h1>
+    <p class="led">All sensors reporting</p>
+  </header>
+  <div class="grid">
+    <section class="card">
+      <div class="head"><span>01</span><h2>Rainfall</h2></div>
+      <div class="hero display">48.2</div><div class="cap">mm this month</div>
+      <div class="art" id="bars"></div>
+      <div class="foot"><div><div class="cap">Wet days</div><div class="num display">11</div></div><span class="pill accent">+18%</span></div>
+    </section>
+    <section class="card">
+      <div class="head"><span>02</span><h2>Reservoir</h2></div>
+      <div class="art" id="gauge"></div>
+      <div class="foot"><div><div class="cap">Inflow</div><div class="num display">420</div></div><div><div class="cap">Outflow</div><div class="num display">385</div></div></div>
+    </section>
+    <section class="card">
+      <div class="head"><span>03</span><h2>Wind speed</h2><span class="accent">LIVE</span></div>
+      <div class="hero display">12.8</div><div class="cap">km/h</div>
+      <div class="art" id="line"></div>
+      <div class="foot"><span class="cap">Peak gust</span><span class="num display accent">31.4</span></div>
+    </section>
+    <section class="card">
+      <div class="head"><span>04</span><h2>Bird calls</h2></div>
+      <div class="hero word display">LISTENING...</div>
+      <div class="art" id="wave"></div>
+      <div class="foot"><div><div class="cap">Species</div><div class="num display">17</div></div><div><div class="cap">Calls</div><div class="num display">264</div></div></div>
+    </section>
+    <section class="card">
+      <div class="head"><span>05</span><h2>Beacon</h2></div>
+      <div class="art" id="ripple"></div>
+      <div class="foot"><div><div class="cap">Range</div><div class="num display">9km</div></div><span class="pill led">ACTIVE</span></div>
+    </section>
+    <section class="card">
+      <div class="head"><span>06</span><h2>Nest box</h2></div>
+      <div class="art" id="sprite"></div>
+      <div class="foot"><div><div class="cap">Eggs</div><div class="num display">3</div></div><div><div class="cap">Temp</div><div class="num display">36.6</div></div></div>
+    </section>
+  </div>
+  <footer>Watch the weather <span class="caret">_</span></footer>
+</main>
+<script src="dotkit.js"></script>
+<script>
+const k = dotkit, put = (id, html) => { document.getElementById(id).innerHTML = html; };
+const rain = [3, 7, 5, 1, 4, 7, 2, 3, 6, 4, 1, 2, 5, 3, 1, 2, 5, 2, 3, 8];
+put('bars', k.svg(k.bars(rain, 0, 0, 240, 80, { tone: (i, n) => i === n - 1 ? 'accent' : rain[i] > 5 ? 'hi' : 'lo' }), 240, 80, 'Daily rainfall, highest today'));
+put('gauge', k.svg([...k.gauge(80, 80, 64, 60, .64, 'hi', 1.7), ...k.ring(80, 80, 74, 60, 'lo', 1.4)], 160, 160, 'Reservoir 64 percent full',
+  '<text x="80" y="90" text-anchor="middle" class="display dot-hi" font-size="34">64%</text>'));
+const pts = k.scale([4, 7, 5, 9, 6, 11, 8, 10, 15, 9, 12], 8, 12, 224, 60), p = pts[8];
+put('line', k.svg(k.polyline(pts), 240, 80, 'Wind speed with one peak', `<circle cx="${p[0]}" cy="${p[1]}" r="4" class="dot-accent"/><circle cx="${p[0]}" cy="${p[1]}" r="8" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`));
+const amps = [0, 0, 0, 1, 0, 0, 1, 2, 3, 4, 3, 2, 1, 0, 0, 0, 0, 2, 0, 0, 1, 3, 4, 2, 4, 1, 0, 3, 1, 2, 1, 0, 2, 0, 1, 0, 0];
+put('wave', k.svg(k.wave(amps, 4, 40, 232, { tone: i => i > 5 && i < 13 ? 'accent' : 'hi' }), 240, 80, 'Call waveform, active call highlighted'));
+put('ripple', k.svg([...k.ripple(80, 80, 28, 6, 9), { x: 80, y: 80, r: 4, t: 'accent' }], 160, 160));
+put('sprite', k.svg(k.bitmap([
+  '.....####.......', '....######......', '...##.#####.....', '.oo########.....', '...#########....', '....##########..',
+  '....############', '....####++####..', '.....##++++##...', '......######....', '.......#..#.....', '......##.##.....'], 8, 8, 8, 3), 136, 104));
+</script>
+</body>
+</html>

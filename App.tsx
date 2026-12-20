@@ -1,17 +1,31 @@
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import FloatingTabBar, { TabId, onTabBarScroll } from './src/components/FloatingTabBar';
+import FloatingTabBar, { TAB_BAR_CLEARANCE, TabId, onTabBarScroll } from './src/components/FloatingTabBar';
 import { runCycle, replanNow, maybeLiveNudge, ensurePermissionOnce, clearNotificationState } from './src/notifications/NotificationService';
 import { signOutEverywhere } from './src/lib/auth';
+import { Beams, Coin } from './src/components/Coin';
+import QCore from './src/components/QCore';
 import Reveal from './src/components/Reveal';
+import Button from './src/components/ui/Button';
+import Field from './src/components/ui/Field';
+import Sheet from './src/components/ui/Sheet';
+import Text from './src/components/ui/Text';
 import HomeHeader from './src/components/home/HomeHeader';
 import SmartTrackingBanner from './src/components/home/SmartTrackingBanner';
 import QNoticed from './src/components/home/QNoticed';
 import PersonaCard from './src/components/home/PersonaCard';
+import WeekCard from './src/components/home/WeekCard';
+import MonthMapCard from './src/components/home/MonthMapCard';
+import HomeTiles, { TileData } from './src/components/home/HomeTiles';
+import CardPicker from './src/components/home/CardPicker';
+import SortPayees from './src/components/SortPayees';
+import { categoryFor, isNamed, unsortedPayees } from './src/lib/categorizer';
+import InsightCards, { Insight } from './src/components/home/InsightCards';
+import { ForecastDetail, GoalsDetail, HABITS, RepeatsDetail, StreaksDetail, SubscriptionsDetail, WaitDetail } from './src/components/home/Details';
+import { DEFAULT_PINS, HOME_CARDS, LAYOUT_VERSION, pinsFromSaved } from './src/lib/homeCards';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  StyleSheet, Text, View, TouchableOpacity, PermissionsAndroid, BackHandler,
-  Alert, NativeModules, FlatList, StatusBar, AppState, Modal, ActivityIndicator, ScrollView, Share, TextInput, Dimensions, RefreshControl, Vibration, Animated,
-  LayoutAnimation, UIManager, Platform, DeviceEventEmitter, Linking
+  StyleSheet, View, PermissionsAndroid, Alert, NativeModules, StatusBar, AppState, ActivityIndicator, ScrollView,
+  RefreshControl, Vibration, LayoutAnimation, UIManager, Platform, DeviceEventEmitter, Linking
 } from 'react-native';
 import { parseBankSMS, ParsedTransaction } from './src/lib/smsParser';
 import { calculateDisciplineScore, calculateImpulseIndex, calculateWellnessScore, calculateVolatilityScore, detectSubscriptionLeaks } from './src/lib/behavioralEngine';
@@ -21,14 +35,11 @@ import BudgetsScreen from './src/screens/BudgetsScreen';
 import TransactionsScreen from './src/screens/TransactionsScreen';
 import AICoachScreen from './src/screens/AICoachScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
-import CircularScoreCard from './src/components/CircularScoreCard';
-import PremiumChart from './src/components/PremiumChart';
 import AuthScreen from './src/screens/AuthScreen';
-import { getScoreColor as getDynamicScoreColor } from './src/theme/scoreColor';
-import PaywallScreen from './src/screens/PaywallScreen';
-import AnimatedNumber from './src/components/AnimatedNumber';
-import SkeletonCard from './src/components/SkeletonCard';
 import { MONEY_QUOTES } from './src/lib/quotes';
+import { isLateNight } from './src/lib/rhythm';
+import Toggle from './src/components/ui/Toggle';
+import { GUTTER, TypeScale } from './src/theme/tokens';
 import { Typography } from './src/theme/typography';
 import WowModal from './src/components/WowModal';
 import WellnessCard from './src/components/WellnessCard';
@@ -38,7 +49,7 @@ import ConsentScreen from './src/screens/ConsentScreen';
 import NewPasswordScreen from './src/screens/NewPasswordScreen';
 import { handleAuthUrl } from './src/lib/authLink';
 import { CONSENT_KEY, consentIsCurrent, consentRecord } from './src/lib/legal';
-import { THEMES, Theme } from './src/theme/themes';
+import { THEMES } from './src/theme/themes';
 
 const { SmsModule } = NativeModules;
 const STORAGE_KEY = 'centiq_state_v1';
@@ -63,21 +74,19 @@ export default function App() {
   const [newGoalTarget, setNewGoalTarget] = useState('');
   const [newGoalCurrent, setNewGoalCurrent] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [showAllRepetitive, setShowAllRepetitive] = useState(false);
   const [showMonthlyWrap, setShowMonthlyWrap] = useState(false);
   const [isPro, setIsPro] = useState(false);
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [depositGoalId, setDepositGoalId] = useState<string | null>(null);
   const [depositAmount, setDepositAmount] = useState('');
-  const [fadeAnim] = useState(new Animated.Value(0));
-  const [slideAnim] = useState(new Animated.Value(30));
   const [pendingPurchases, setPendingPurchases] = useState<any[]>([]);
   const [showPauseModal, setShowPauseModal] = useState(false);
   const [pauseName, setPauseName] = useState('');
   const [pauseAmount, setPauseAmount] = useState('');
   const [activeStreaks, setActiveStreaks] = useState<Record<string, number>>({});
   const [showStreakModal, setShowStreakModal] = useState(false);
-  const [activeWeekIndex, setActiveWeekIndex] = useState(0);
+  const [openTile, setOpenTile] = useState<string | null>(null);   // the Home tile whose details are open
+  const [showCardPicker, setShowCardPicker] = useState(false);
   const [morningQuote, setMorningQuote] = useState<string | null>(null);
   const [showWowModal, setShowWowModal] = useState(false);
   const [manualCategories, setManualCategories] = useState<{[key: string]: string}>({});
@@ -85,7 +94,7 @@ export default function App() {
   const [showEmergencyModal, setShowEmergencyModal] = useState(false);
   const [emergencyTxnId, setEmergencyTxnId] = useState<string | null>(null);
   const [emergencyReason, setEmergencyReason] = useState('');
-  const [pinnedFeatures, setPinnedFeatures] = useState<string[]>(['wellness', 'persona', 'streaks', 'vault', 'heatmap', 'subs', 'repetitive', 'feed', 'forecast', 'goals', 'chart']);
+  const [pinnedFeatures, setPinnedFeatures] = useState<string[]>(DEFAULT_PINS);
   const [merchantMap, setMerchantMap] = useState<{[key: string]: string}>({});
   const [currentThemeId, setCurrentThemeId] = useState('q');
   const [isBiometricEnabled, setIsBiometricEnabled] = useState(false);
@@ -98,13 +107,14 @@ export default function App() {
   const [morningBriefing, setMorningBriefing] = useState<string | null>(null);
   const [showBriefing, setShowBriefing] = useState(false);
   const [isFetchingBriefing, setIsFetchingBriefing] = useState(false);
-  const [expandedCharge, setExpandedCharge] = useState<string | null>(null);
   const [notifAccessEnabled, setNotifAccessEnabled] = useState<boolean>(true);
 
   // PASTE YOUR GEMINI API KEY HERE
   const API_KEY = 'YOUR_GEMINI_API_KEY';
 
-  const [hasPermission, setHasPermission] = useState<boolean>(false);
+  const [hasPermission, setHasPermission] = useState<boolean | null>(null);   // null = not checked yet
+  const [authChecked, setAuthChecked] = useState(false);
+  const [showSort, setShowSort] = useState(false);
   const [recovering, setRecovering] = useState<boolean>(false);   // true while someone from a reset-password email chooses a new password
   const [permissionDenied, setPermissionDenied] = useState<boolean>(false);
   const [consentGiven, setConsentGiven] = useState<boolean | null>(null);   // null = still checking
@@ -114,23 +124,13 @@ export default function App() {
   const [mode, setMode] = useState<'strict' | 'liberal' | null>(null);
   const [worthItTxnIds, setWorthItTxnIds] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'transactions' | 'budgets' | 'coach' | 'settings'>('dashboard');
-  const [activeDay, setActiveDay] = useState<number | null>(null);
-  const [activeHeatmapDay, setActiveHeatmapDay] = useState<number | null>(null);
 
   const [model] = useState(new UserBehaviorModel());
   const [userLabels, setUserLabels] = useState<UserLabel[]>([]);
   const [labeledTxnIds, setLabeledTxnIds] = useState<string[]>([]);
 
-  const savedStateRef = useRef<any>(null);
+  const phoneReadRef = useRef(false);
   const [session, setSession] = useState<{ uid: string; email?: string | null } | null>(null);
-
-  // Animation values for the meters
-  const meterAnimations = React.useRef([
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0)
-  ]).current;
 
   // --- EFFECTS ---
 
@@ -156,56 +156,38 @@ export default function App() {
   };
 
   useEffect(() => {
-    // 1. Force-load fallback (Ensure app opens even if Firebase hangs)
-    const timer = setTimeout(() => {
-      console.warn("Initialization took too long, force-loading...");
-      setIsLoaded(true);
-    }, 3000);
+    // Show nothing but the waiting screen until we know who is signed in. If that takes very long (no network), offer sign-in.
+    const timer = setTimeout(() => setAuthChecked(true), 10000);
 
-    // 2. Parallel Initialization
     const initApp = async () => {
+      await loadSavedData();
+      setIsLoaded(true);      // saving is allowed from here on, so never set this before the saved data is in
       try {
-        await loadSavedData();
-
-        // Check for a saved session
-        try {
-          const { data } = await supabase.auth.getSession();
-          if (data?.session?.user) {
-            const user = {
-              uid: data.session.user.id,
-              email: data.session.user.email
-            };
-            setSession(user);
-            pullFromCloud(user.uid);
-            fetchMLFromSupabase(user.uid);
-          }
-        } catch (e) {}
-
-        setIsLoaded(true);
-        clearTimeout(timer);
-      } catch (e) {
-        console.error("Init Error:", e);
-        setIsLoaded(true);
-      }
+        const { data } = await supabase.auth.getSession();
+        const u = data?.session?.user;
+        if (u) {
+          setSession({ uid: u.id, email: u.email });
+          pullFromCloud(u.id);
+          fetchMLFromSupabase(u.id);
+        }
+      } catch (e) {}
+      setAuthChecked(true);
+      clearTimeout(timer);
     };
 
     initApp();
 
     // Auth listener
-    const { data: supaAuthListener } = supabase.auth.onAuthStateChange(async (event, supaSession) => {
-      if (supaSession?.user) {
-        const user = {
-          uid: supaSession.user.id,
-          email: supaSession.user.email
-        };
-        setSession(user);
-        await pullFromCloud(user.uid);
-        await fetchMLFromSupabase(user.uid);
+    const { data: supaAuthListener } = supabase.auth.onAuthStateChange((event, supaSession) => {
+      const u = supaSession?.user;
+      if (u) {
+        setSession({ uid: u.id, email: u.email });
+        // Supabase must not be called from inside this callback: it can block its own sign-in check.
+        if (event === 'SIGNED_IN') { setTimeout(() => { pullFromCloud(u.id); fetchMLFromSupabase(u.id); }, 0); }
       } else if (event === 'SIGNED_OUT') {
         setSession(null);
       }
-      setIsLoaded(true);
-      clearTimeout(timer);
+      if (u || event === 'SIGNED_OUT') { setAuthChecked(true); }
     });
 
     return () => {
@@ -245,23 +227,6 @@ export default function App() {
       // If user cancelled, we just stay on the lock screen with the "Unlock Now" button
     }
   };
-
-  useEffect(() => {
-    const animations = [
-      { value: scores.discipline, anim: meterAnimations[0] },
-      { value: scores.impulse, anim: meterAnimations[1] },
-      { value: scores.volatility, anim: meterAnimations[2] },
-      { value: scores.savingsRate, anim: meterAnimations[3] },
-    ];
-
-    animations.forEach(({ value, anim }) => {
-      Animated.timing(anim, {
-        toValue: Math.max(0, Math.min(value, 100)),
-        duration: 1000,
-        useNativeDriver: false,
-      }).start();
-    });
-  }, [scores]);
 
   useEffect(() => {
     const checkNotifAccess = async () => {
@@ -523,7 +488,7 @@ export default function App() {
       persona = { name: 'The Weekend Warrior', desc: 'You stay disciplined during the week, but cut loose on the weekends.', icon: 'party-popper', color: C.warning };
     }
 
-    const days: { date: Date; amount: number; isImpulsive: boolean }[] = [];
+    const days: { date: Date; amount: number; late: number; isImpulsive: boolean }[] = [];
     const today = new Date();
     for (let i = 29; i >= 0; i--) {
       const date = new Date(today);
@@ -532,7 +497,8 @@ export default function App() {
       const dayTxns = transactions.filter(t => new Date(t.date).toDateString() === date.toDateString() && t.type === 'debit');
       const amount = dayTxns.reduce((a, b) => a + b.amount, 0);
       const isImpulsive = dayTxns.some(t => t.date.getHours() >= 22 || t.date.getHours() <= 4 || t.amount > avgAmount * 1.5);
-      days.push({ date, amount, isImpulsive });
+      const late = dayTxns.filter(t => isLateNight(t.date.getHours())).reduce((a, b) => a + b.amount, 0);
+      days.push({ date, amount, late, isImpulsive });
     }
     return { persona, heatmap: days };
   }, [scores, transactions, avgAmount, recurringCharges]);
@@ -544,39 +510,45 @@ export default function App() {
       .reduce((sum, t) => sum + t.amount, 0);
   }, [transactions]);
 
+  const todaySpend = useMemo(() => {
+    const today = new Date().toDateString();
+    return transactions.filter(t => t.type === 'debit' && t.date.toDateString() === today).reduce((sum, t) => sum + t.amount, 0);
+  }, [transactions]);
+
+  const unsorted = useMemo(() => unsortedPayees(transactions, merchantMap), [transactions, merchantMap]);
+
   const behaviorFeed = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0) return [];
-    const insights: { icon: string; title: string; text: string; color: string; type?: string; value?: number }[] = [];
+    const insights: Insight[] = [];
     const debitTxns = transactions.filter(t => t.type === 'debit');
     const weekendTxns = debitTxns.filter(t => t.date.getDay() === 0 || t.date.getDay() === 6);
     const weekendSpend = weekendTxns.reduce((a, b) => a + b.amount, 0);
     const totalSpend = debitTxns.reduce((a, b) => a + b.amount, 0);
     if (totalSpend > 0 && weekendSpend / totalSpend > 0.4) {
-      insights.push({ icon: 'calendar-star', title: 'WEEKEND WARRIOR', text: `You spend ${Math.round((weekendSpend / totalSpend) * 100)}% of your money on weekends. Watch out for impulse food delivery!`, color: C.warning });
+      insights.push({ kind: 'weekend', icon: 'calendar-weekend-outline', title: 'Weekends', figure: (weekendSpend / totalSpend) * 100, unit: '%', share: weekendSpend / totalSpend, text: 'Of your money goes out on Saturdays and Sundays.' });
     }
     const lateNightTxns = debitTxns.filter(t => t.date.getHours() >= 22 || t.date.getHours() <= 4);
     if (lateNightTxns.length > 2) {
-      insights.push({ icon: 'weather-night', title: 'LATE NIGHT CRAVINGS', text: `We detected ${lateNightTxns.length} transactions between 10 PM and 4 AM. These are highly likely to be impulsive.`, color: C.purple });
+      insights.push({ kind: 'late', icon: 'weather-night', title: 'Late nights', figure: lateNightTxns.length, unit: 'purchases', share: lateNightTxns.length / debitTxns.length, text: `${Math.round((lateNightTxns.length / debitTxns.length) * 100)}% of your purchases, made between 10 PM and 4 AM. Highly likely to be impulsive.` });
     }
     const catTotals: { [key: string]: number } = {};
     debitTxns.forEach(t => { catTotals[t.category || 'Other'] = (catTotals[t.category || 'Other'] || 0) + t.amount; });
     const topCat = Object.keys(catTotals).sort((a, b) => catTotals[b] - catTotals[a])[0];
     if (topCat && catTotals[topCat] > 0) {
-      insights.push({ icon: 'tag-arrow-up', title: 'TOP CATEGORY', text: `${topCat} is your highest spending category at ₹${Math.round(catTotals[topCat]).toLocaleString('en-IN')}. Consider setting a budget for this.`, color: C.accent });
+      insights.push({ kind: 'top', icon: 'tag-outline', title: 'Top category', figure: catTotals[topCat], rupee: true, share: catTotals[topCat] / totalSpend, ...(topCat === 'Other' && unsorted.length > 0
+        ? { sort: true, text: `${Math.round((catTotals[topCat] / totalSpend) * 100)}% of your spending is not in a category yet.` }
+        : { text: `${topCat} is ${Math.round((catTotals[topCat] / totalSpend) * 100)}% of your spending. Consider setting a budget for it.` }) });
     }
     const highValueTxns = debitTxns.filter(t => t.amount > avgAmount * 3);
     if (highValueTxns.length > 0) {
-      insights.push({ icon: 'alert-circle-outline', title: 'UNUSUAL SPENDING', text: `You made ${highValueTxns.length} transactions significantly larger than your average of ₹${Math.round(avgAmount)}.`, color: theme.danger });
+      insights.push({ kind: 'unusual', icon: 'chart-bell-curve', title: 'Unusual spending', figure: highValueTxns.length, unit: highValueTxns.length === 1 ? 'purchase' : 'purchases', share: highValueTxns.length / debitTxns.length, text: `${Math.max(1, Math.round((highValueTxns.length / debitTxns.length) * 100))}% of your purchases, each over three times your average of ₹${Math.round(avgAmount).toLocaleString('en-IN')}.` });
     }
 
     // Subscription Leak Insights
     recurringCharges.leaks.forEach(leak => {
-      insights.unshift({
-        icon: leak.type === 'duplicate' ? 'content-copy' : 'trending-up',
-        title: leak.type === 'duplicate' ? 'DUPLICATE CHARGE' : 'SUBSCRIPTION HIKE',
-        text: `${leak.merchant}: ${leak.reason}. This is a "leak" that could be avoided!`,
-        color: C.danger
-      });
+      insights.unshift(leak.type === 'duplicate'
+        ? { kind: 'duplicate', icon: 'content-copy', title: 'Duplicate charge', figure: leak.amount, rupee: true, text: `${leak.merchant}: ${leak.reason}.` }
+        : { kind: 'hike', icon: 'trending-up', title: 'Subscription went up', figure: leak.amount, rupee: true, unit: leak.previousAmount ? `was ₹${Math.round(leak.previousAmount).toLocaleString('en-IN')}` : undefined, from: leak.previousAmount, text: leak.merchant });
     });
 
     // Vault Automation: Surplus Detection (Fix #3)
@@ -589,12 +561,12 @@ export default function App() {
         const remaining = Math.round((monthlyForecast?.projectedSpend || 0) - monthlySpendTotal);
         if (remaining > 1000) {
             insights.unshift({
-                type: 'sweep',
-                icon: 'snowflake',
-                title: 'VAULT SWEEP',
-                text: `You have ₹${remaining.toLocaleString('en-IN')} left in your budget! Sweep it into your 'Iceland Trip' vault? ❄️`,
-                color: theme.accent,
-                value: remaining
+                kind: 'sweep',
+                icon: 'piggy-bank-outline',
+                title: 'Money left over',
+                figure: remaining,
+                rupee: true,
+                text: 'Still unspent compared with your forecast for this month.',
             });
         }
     }
@@ -750,7 +722,7 @@ export default function App() {
       }
       if (parsed.manualCategories) setManualCategories(parsed.manualCategories);
       if (parsed.emergencyTxnIds) setEmergencyTxnIds(parsed.emergencyTxnIds);
-      if (parsed.pinnedFeatures) setPinnedFeatures(parsed.pinnedFeatures);
+      setPinnedFeatures(pinsFromSaved(parsed));
       if (parsed.merchantMap) setMerchantMap(parsed.merchantMap);
       if (parsed.currentThemeId) setCurrentThemeId(parsed.currentThemeId);
       if (parsed.isBiometricEnabled) setIsBiometricEnabled(parsed.isBiometricEnabled);
@@ -786,6 +758,7 @@ export default function App() {
       manualCategories: overrides.manualCategories ?? manualCategories,
       emergencyTxnIds: overrides.emergencyTxnIds ?? emergencyTxnIds,
       pinnedFeatures: overrides.pinnedFeatures ?? pinnedFeatures,
+      layoutVersion: LAYOUT_VERSION,
       merchantMap: overrides.merchantMap ?? merchantMap,
       currentThemeId: overrides.currentThemeId ?? currentThemeId,
       isBiometricEnabled: overrides.isBiometricEnabled ?? isBiometricEnabled,
@@ -796,7 +769,8 @@ export default function App() {
   const resetAppData = async () => {
     try {
       await SmsModule.saveData(STORAGE_KEY, JSON.stringify({}));
-      setMode(null); setHasPermission(false); setTransactions([]); setUserLabels([]);
+      phoneReadRef.current = false;
+      setMode(null); setHasPermission(null); setTransactions([]); setMerchantMap({}); setManualCategories({}); setUserLabels([]);
       setLabeledTxnIds([]); setWorthItTxnIds([]);
       setScores({ discipline: 0, impulse: 0, volatility: 0, wellness: 0, savingsRate: 0 });
     } catch (e) {}
@@ -810,10 +784,14 @@ export default function App() {
     setSession(null);
   };
 
-  const checkPermission = async (saved?: any) => {
-    const granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_SMS);
-    if (granted) { setHasPermission(true); fetchSMS(saved); }
-  };
+  // Once signed in and agreed, see whether SMS access is already allowed, and read the latest messages if it is.
+  useEffect(() => {
+    if (!isLoaded || !session || !consentGiven || hasPermission !== null) { return; }
+    PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_SMS).catch(() => false).then(granted => {
+      if (granted) { if (!mode) { setMode('liberal'); } fetchSMS(); }
+      setHasPermission(granted);
+    });
+  }, [isLoaded, session, consentGiven, hasPermission]);
 
   const requestPermission = async () => {
     try {
@@ -832,7 +810,7 @@ export default function App() {
           setMode('liberal');
           await saveState({ mode: 'liberal' });
         }
-        fetchSMS(savedStateRef.current);
+        fetchSMS();
       } else {
         setPermissionDenied(true);   // never close the app on someone: explain, and let them try again
       }
@@ -951,22 +929,22 @@ export default function App() {
     }
   };
 
-  const fetchSMS = async (saved?: any) => {
+  const fetchSMS = async () => {
     try {
       const rawSmsList = await SmsModule.readBankSMS();
       const parsedTxns = backfillHistory(rawSmsList);
 
       // Use Merchant Map for auto-categorization (Fix #4)
-      const currentMap = saved?.merchantMap ?? merchantMap;
       parsedTxns.forEach((txn) => {
         txn.id = `${txn.date.getTime()}_${txn.amount}_${txn.merchant}_${txn.type}`;
-        if (currentMap[txn.merchant]) {
-            txn.category = currentMap[txn.merchant];
-        }
+        txn.category = categoryFor(txn, merchantMap, manualCategories);
       });
 
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setTransactions(parsedTxns);
+      if (parsedTxns.length > 0) {
+        phoneReadRef.current = true;   // the phone's own messages win over the cloud copy
+        setTransactions(parsedTxns);
+      }
       syncToCloud(parsedTxns);
 
       // Check budget alerts on refresh
@@ -975,8 +953,8 @@ export default function App() {
       const debitTxns = parsedTxns.filter(t => t.type === 'debit');
       if (debitTxns.length === 0) return;
 
-      const worthIt = saved?.worthItTxnIds ?? worthItTxnIds;
-      const emergencies = saved?.emergencyTxnIds ?? emergencyTxnIds;
+      const worthIt = worthItTxnIds;
+      const emergencies = emergencyTxnIds;
       const liberalTxns = debitTxns.filter(t => !worthIt.includes(t.id!) && !emergencies.includes(t.id!));
 
       const now = new Date();
@@ -991,7 +969,7 @@ export default function App() {
       const wellness = calculateWellnessScore(discipline, impulse, volatility);
       setScores({ discipline, impulse, volatility, wellness, savingsRate });
 
-      const existingLabels = saved?.userLabels;
+      const existingLabels = userLabels;
       if (existingLabels && existingLabels.length > 0) {
         model.train(existingLabels);
         setUserLabels(existingLabels);
@@ -1011,11 +989,6 @@ export default function App() {
         if (session) syncMLToSupabase(session.uid);
       }
 
-      Animated.parallel([
-        Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
-        Animated.timing(slideAnim, { toValue: 0, duration: 600, useNativeDriver: true })
-      ]).start();
-
       saveState({
         transactions: parsedTxns,
         scores: { discipline, impulse, volatility, wellness, savingsRate }
@@ -1028,9 +1001,7 @@ export default function App() {
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    fadeAnim.setValue(0);
-    slideAnim.setValue(30);
-    await fetchSMS(savedStateRef.current);
+    await fetchSMS();
     setIsRefreshing(false);
   };
 
@@ -1069,24 +1040,30 @@ export default function App() {
   };
 
   const handleSetCategory = (txnId: string, newCategory: string) => {
-    // 1. Find the merchant name for this txnId
     const targetTxn = transactions.find(t => t.id === txnId);
     if (!targetTxn) return;
-    const merchantName = targetTxn.merchant;
+    if (isNamed(targetTxn.merchant)) { setPayeeCategory(targetTxn.merchant, newCategory); return; }
+    // "Unknown" covers many different payees, so a choice there is only about this one payment.
+    const updated = { ...manualCategories, [txnId]: newCategory };
+    setManualCategories(updated);
+    applyCategories(merchantMap, updated);
+  };
 
-    // 2. Update the merchantMap (Fix #4)
-    const updatedMap = { ...merchantMap, [merchantName]: newCategory };
-    setMerchantMap(updatedMap);
+  const setPayeeCategory = (merchant: string, category: string) => {
+    const updated = { ...merchantMap, [merchant]: category };
+    setMerchantMap(updated);
+    applyCategories(updated, manualCategories);
+  };
 
-    // 3. Update all existing transactions with this merchant (Fix #4)
-    const updatedTransactions = transactions.map(t =>
-      t.merchant === merchantName ? { ...t, category: newCategory } : t
-    );
-
+  const applyCategories = (byMerchant: { [key: string]: string }, byTxn: { [key: string]: string }) => {
+    const updatedTransactions = transactions.map(t => {
+      const picked = (t.id && byTxn[t.id]) || (isNamed(t.merchant) && byMerchant[t.merchant]);
+      return picked ? { ...t, category: categoryFor(t, byMerchant, byTxn) } : t;
+    });
     setTransactions(updatedTransactions);
-    saveState({ merchantMap: updatedMap, transactions: updatedTransactions });
+    saveState({ merchantMap: byMerchant, manualCategories: byTxn, transactions: updatedTransactions });
 
-    // 4. Recalculate scores and check alerts
+    // Recalculate scores and check alerts
     const debitTxns = updatedTransactions.filter(t => t.type === 'debit');
     const worthIt = worthItTxnIds;
     const emergencies = emergencyTxnIds;
@@ -1152,7 +1129,7 @@ export default function App() {
             id: t.id,
             amount: t.amount || 0,
             merchant: t.merchant || 'Unknown',
-            category: t.category || 'Other',
+            category: t.category === 'Food' ? 'Dining & Delivery' : t.category && t.category !== 'Other' ? t.category : categoryFor({ merchant: t.merchant || 'Unknown' }),
             date: new Date(t.txn_date || Date.now()),
             type: t.type || 'debit',
             bank: 'Supabase Sync',
@@ -1160,6 +1137,7 @@ export default function App() {
           }));
 
           setTransactions(prev => {
+            if (phoneReadRef.current) { return prev; }
             const merged = [...prev];
             cloudTxns.forEach(ct => {
               if (!merged.some(pt => pt.amount === ct.amount && pt.merchant === ct.merchant && pt.date.getTime() === ct.date.getTime())) {
@@ -1269,9 +1247,9 @@ export default function App() {
   const resolvePurchase = async (id: string, bought: boolean) => {
     const purchase = pendingPurchases.find(p => p.id === id);
     if (bought) {
-      Alert.alert("Enjoy it! 🛍️", `You waited 24 hours. Go ahead and buy ${purchase?.name}.`);
+      Alert.alert("Enjoy it", `You waited 24 hours. Go ahead and buy ${purchase?.name}.`);
     } else {
-      Alert.alert("Huge win! 🎉", `You resisted the impulse and saved ₹${purchase?.amount}. Your brain is adapting!`);
+      Alert.alert("Well done", `You resisted the impulse and saved ₹${purchase?.amount}.`);
     }
     const updated = pendingPurchases.filter(p => p.id !== id);
     setPendingPurchases(updated);
@@ -1359,6 +1337,7 @@ export default function App() {
             const newTxn: ParsedTransaction = {
               ...parsedTxn,
               id: `${Date.now()}_${parsedTxn.amount}_${parsedTxn.merchant}_${parsedTxn.type}`,
+              category: categoryFor(parsedTxn, merchantMap),
               date: new Date()
             };
             const updated = [newTxn, ...prev];
@@ -1389,24 +1368,44 @@ export default function App() {
       }
     });
     return () => subscription.remove();
-  }, [worthItTxnIds, emergencyTxnIds, scores.savingsRate]);
+  });   // every render, because it saves the whole state and must never save an old copy
 
   useEffect(() => {
     // Initial check handled by onAuthStateChanged
   }, []);
 
-  if (!isLoaded) {
-    return (
-      <View style={[styles.darkContainer, { backgroundColor: theme.bg, justifyContent: 'center', alignItems: 'center' }]}>
-        <View style={{ width: 80, height: 80, borderRadius: 24, backgroundColor: `${theme.accent}15`, justifyContent: 'center', alignItems: 'center', marginBottom: 24 }}>
-          <Icon name="lightning-bolt" size={40} color={theme.accent} />
-        </View>
-        <ActivityIndicator color={theme.accent} size="large" />
-        <Text style={{ color: theme.textPrimary, fontSize: 18, fontWeight: '800', marginTop: 24 }}>Waking up CentiQ</Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 13, marginTop: 8 }}>Preparing your behavioral profile...</Text>
-      </View>
-    );
-  }
+  const sweepIntoGoal = (amount: number) => {
+    const tripGoal = goals.find(g => g.name.toLowerCase().includes('trip') || g.name.toLowerCase().includes('iceland'));
+    if (!tripGoal) { Alert.alert('No goal found', "Create a goal with 'Trip' in its name to move money into it."); return; }
+    Alert.alert('Move to goal', `Move ₹${amount.toLocaleString('en-IN')} into '${tripGoal.name}'?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Move', onPress: () => {
+        const updated = goals.map(g => g.id === tripGoal.id ? { ...g, current: g.current + amount } : g);
+        setGoals(updated);
+        saveState({ goals: updated });
+        triggerHaptic(50);
+      } },
+    ]);
+  };
+
+  const toggleHabit = (id: string) => {
+    const updated = { ...activeStreaks };
+    if (updated[id]) { delete updated[id]; } else { updated[id] = Date.now(); }
+    setActiveStreaks(updated);
+    saveState({ activeStreaks: updated });
+  };
+
+  const turnOffLock = () => { setIsLocked(false); setIsBiometricEnabled(false); saveState({ isBiometricEnabled: false }); };
+
+  const waiting = (title?: string, sub?: string) => (
+    <View style={[styles.screen, styles.centered, { backgroundColor: theme.bg }]}>
+      <QCore state="analyzing" size={132} theme={theme} />
+      {title ? <Text style={[styles.lead, { color: theme.textPrimary, marginTop: 28 }]}>{title}</Text> : null}
+      {sub ? <Text style={[styles.body, { color: theme.textSecondary, marginTop: 6 }]}>{sub}</Text> : null}
+    </View>
+  );
+
+  if (!isLoaded || (!session && !authChecked)) { return waiting('Waking up Q', 'Getting your numbers ready'); }
 
   if (recovering && session) {
     return <NewPasswordScreen onDone={() => setRecovering(false)} onCancel={() => { setRecovering(false); handleLogout(); }} />;
@@ -1416,665 +1415,115 @@ export default function App() {
     return <AuthScreen />;
   }
 
-  if (consentGiven === null) {
-    return <View style={[styles.darkContainer, { backgroundColor: theme.bg }]}><ActivityIndicator color={theme.accent} size="large" style={{ marginTop: 100 }} /></View>;
-  }
+  if (consentGiven === null || (consentGiven && hasPermission === null)) { return waiting('Waking up Q', 'Getting your numbers ready'); }
   if (!consentGiven) {
     return <ConsentScreen theme={theme} onAgree={handleAgree} />;
   }
 
   if (!hasPermission) {
     return (
-      <View style={[styles.darkContainer, { backgroundColor: theme.bg }]}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.bg} />
-        <View style={styles.onboardingContent}>
-          <Text style={[styles.logo, { color: theme.textPrimary }]}>Q</Text>
-          <Text style={[styles.onboardingTitle, { color: theme.textPrimary }]}>Understand your money habits.</Text>
-          <Text style={[styles.onboardingSubtext, { color: theme.textSecondary }]}>Not just where you spend, but why. Connect your SMS to unlock your behavioral profile.</Text>
+      <View style={[styles.screen, { backgroundColor: theme.bg }]}>
+        <StatusBar barStyle="light-content" backgroundColor={theme.bg} />
+        <View style={styles.bleed}><Beams theme={theme} /></View>
+        <View style={styles.onboarding}>
+          <Coin size={230} style={styles.onboardingCoin} />
+          <Text style={[styles.headline, styles.headlineLight, { color: theme.textPrimary }]}>Understand your</Text>
+          <Text style={[styles.headline, { color: theme.textPrimary }]}>money habits</Text>
+          <Text style={[styles.body, { color: theme.textSecondary, marginTop: 8 }]}>Not just where you spend, but why. Connect your bank messages to begin.</Text>
           {permissionDenied ? (
             <View accessibilityRole="alert" style={{ marginTop: 20 }}>
-              <Text style={{ color: theme.textPrimary, fontSize: 14, lineHeight: 21 }}>Q needs permission to read bank messages to work. If Android no longer shows the question, open Settings, choose Permissions, and allow SMS.</Text>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open app settings" onPress={() => Linking.openSettings().catch(() => {})} style={{ paddingVertical: 12 }}>
-                <Text style={{ color: theme.accent, fontSize: 14, fontWeight: '700' }}>Open app settings</Text>
-              </TouchableOpacity>
+              <Text style={[styles.body, { color: theme.textPrimary }]}>Q needs permission to read bank messages to work. If Android no longer shows the question, open Settings, choose Permissions, and allow SMS.</Text>
+              <Button kind="text" label="Open app settings" onPress={() => Linking.openSettings().catch(() => {})} theme={theme} style={{ alignSelf: 'flex-start' }} />
             </View>
           ) : null}
         </View>
-        <TouchableOpacity style={[styles.primaryButton, { backgroundColor: theme.accent }]} activeOpacity={0.85} onPress={requestPermission}>
-          <Text style={[styles.primaryButtonText, { color: theme.bg }]}>Connect SMS</Text>
-        </TouchableOpacity>
+        <Button label="Connect SMS" onPress={requestPermission} theme={theme} style={{ marginBottom: 28 }} />
       </View>
     );
   }
 
-  if (!mode) {
-    return (
-      <View style={[styles.darkContainer, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator color={theme.accent} size="large" style={{ marginTop: 100 }} />
-      </View>
-    );
-  }
+  if (!mode) { return waiting(); }
+
+  const money = (v: number) => Math.round(v).toLocaleString('en-IN');
+  const habitDays = Object.keys(activeStreaks).map(id => streakData[id] || 0);
+  const bestStreak = Math.max(0, ...habitDays);
+  const saved = goals.reduce((sum, g) => sum + (Number(g.current) || 0), 0);
+  // Each metric keeps its own glow everywhere. `value` is the one number on the tile.
+  const tiles: Record<string, Omit<TileData, 'id'>> = {
+    wellness: { label: 'Wellness', glow: 'sage', value: `${scores.wellness}`, unit: 'of 100' },
+    subs: { label: 'Subscriptions', glow: 'orchid', value: money(recurringCharges.totalSubsCost), rupee: true, unit: '/mo' },
+    forecast: { label: 'Month forecast', glow: 'cobalt', value: money(monthlyForecast.projectedSpend), rupee: true },
+    goals: goals.length > 0 ? { label: 'Savings', glow: 'ember', value: money(saved), rupee: true } : { label: 'Savings', glow: 'ember', value: 'Set a goal', words: true },
+    streaks: habitDays.length > 0 ? { label: 'Best streak', glow: 'amber', value: `${bestStreak}`, unit: bestStreak === 1 ? 'day' : 'days' } : { label: 'Streaks', glow: 'amber', value: 'Pick a habit', words: true },
+    vault: pendingPurchases.length > 0 ? { label: '24-hour rule', glow: 'plum', value: `${pendingPurchases.length}`, unit: 'waiting' } : { label: '24-hour rule', glow: 'plum', value: 'Wait a day', words: true },
+    repetitive: { label: 'Repeat payments', glow: 'slate', value: money(recurringCharges.totalRepetitiveCost), rupee: true },
+    persona: { label: 'Persona', glow: 'dusk', value: behavioralProfile.persona.name, words: true },
+  };
+  // One sheet at a time: close the details first, then open the next one.
+  const leaveTileFor = (open: () => void) => () => { setOpenTile(null); setTimeout(open, 300); };
+  const details: Record<string, () => React.ReactNode> = {
+    wellness: () => <WellnessCard scores={scores} theme={theme} />,
+    subs: () => <SubscriptionsDetail items={recurringCharges.knownSubscriptions} total={recurringCharges.totalSubsCost} theme={theme} />,
+    forecast: () => <ForecastDetail projected={monthlyForecast.projectedSpend} risk={monthlyForecast.overspendRisk} level={monthlyForecast.riskLevel} color={monthlyForecast.riskColor} theme={theme} />,
+    goals: () => <GoalsDetail goals={goals} onNew={leaveTileFor(() => setShowAddGoalModal(true))} onDeposit={id => leaveTileFor(() => setDepositGoalId(id))()} theme={theme} />,
+    streaks: () => <StreaksDetail active={activeStreaks} days={streakData} onManage={leaveTileFor(() => setShowStreakModal(true))} theme={theme} />,
+    vault: () => <WaitDetail items={pendingPurchases} onAdd={leaveTileFor(() => setShowPauseModal(true))} onResolve={resolvePurchase} theme={theme} />,
+    repetitive: () => <RepeatsDetail items={recurringCharges.repetitivePayments} total={recurringCharges.totalRepetitiveCost} theme={theme} />,
+    persona: () => <PersonaCard persona={behavioralProfile.persona} theme={theme} />,
+  };
+  const wideCards: Record<string, () => React.ReactNode> = {
+    chart: () => <WeekCard weeks={monthlyWeeklyData} maxValue={globalMaxSpend} theme={theme} />,
+    heatmap: () => <MonthMapCard days={behavioralProfile.heatmap} theme={theme} />,
+    feed: () => <InsightCards items={behaviorFeed} onSweep={sweepIntoGoal} onSort={() => setShowSort(true)} theme={theme} />,
+  };
+  const shownCards = HOME_CARDS.filter(c => pinnedFeatures.includes(c.id)
+    && !(c.id === 'repetitive' && recurringCharges.repetitivePayments.length === 0)
+    && !(c.id === 'feed' && behaviorFeed.length === 0));
+  const shownTiles: TileData[] = shownCards.filter(c => c.tile).map(c => ({ id: c.id, ...tiles[c.id] }));
 
   return (
-    <View style={[styles.darkContainer, { backgroundColor: theme.bg }]}>
+    <View style={[styles.screen, { backgroundColor: theme.bg }]}>
       <StatusBar barStyle="light-content" backgroundColor={theme.bg} />
+      {activeTab === 'dashboard' ? <View style={styles.bleed} pointerEvents="none"><Beams theme={theme} /></View> : null}
 
       {isLocked && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, zIndex: 10000, justifyContent: 'center', alignItems: 'center', padding: 40 }]}>
-            <View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: `${theme.accent}15`, justifyContent: 'center', alignItems: 'center', marginBottom: 30 }}>
-                <Icon name="fingerprint" size={48} color={theme.accent} />
-            </View>
-            <Text style={{ color: theme.textPrimary, fontSize: 24, fontWeight: '800', marginBottom: 12, textAlign: 'center' }}>CentiQ is Locked</Text>
-            <Text style={{ color: theme.textSecondary, fontSize: 14, textAlign: 'center', marginBottom: 40, lineHeight: 20 }}>Please authenticate using your device biometric or PIN to access your profile.</Text>
-
-            <TouchableOpacity
-                style={{ backgroundColor: theme.accent, paddingVertical: 16, paddingHorizontal: 40, borderRadius: 16, width: '100%', alignItems: 'center' }}
-                onPress={handleBiometricUnlock}
-            >
-                <Text style={{ color: theme.bg, fontSize: 16, fontWeight: '800' }}>Unlock Now</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-                style={{ marginTop: 20, padding: 10 }}
-                onPress={() => {
-                  setIsLocked(false);
-                  setIsBiometricEnabled(false);
-                  saveState({ isBiometricEnabled: false });
-                }}
-            >
-                <Text style={{ color: theme.textSecondary, fontSize: 13 }}>Turn off lock (debug only)</Text>
-            </TouchableOpacity>
+        <View style={[StyleSheet.absoluteFill, styles.lock, { backgroundColor: theme.bg }]}>
+          <QCore size={120} theme={theme}><Icon name="fingerprint" size={46} color={theme.textPrimary} /></QCore>
+          <Text style={[styles.lead, { color: theme.textPrimary, marginTop: 28 }]}>Q is locked</Text>
+          <Text style={[styles.body, { color: theme.textSecondary, textAlign: 'center', marginTop: 6, marginBottom: 32 }]}>Use your fingerprint, face or PIN to open it.</Text>
+          <Button label="Unlock" onPress={handleBiometricUnlock} theme={theme} style={{ alignSelf: 'stretch' }} />
+          <Button kind="text" label="Turn off lock (debug only)" onPress={turnOffLock} theme={theme} color={theme.textSecondary} style={{ marginTop: 12 }} />
         </View>
       )}
 
       {activeTab === 'dashboard' ? (
         <ScrollView
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleRefresh}
-              tintColor={C.accent}
-            />
-          }
-          contentContainerStyle={{ paddingBottom: 150 }}
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={theme.textSecondary} />}
+          style={{ marginHorizontal: -GUTTER }}
+          contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE, paddingHorizontal: GUTTER }}
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
         >
-            <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-              {/* Header */}
-              <Reveal index={0}>
-                <HomeHeader
-                  greeting={(() => {
-                    const h = new Date().getHours();
-                    if (h < 12) return 'Good morning';
-                    if (h < 17) return 'Good afternoon';
-                    if (h < 22) return 'Good evening';
-                    return 'Working late?';
-                  })()}
-                  monthSpend={monthlySpendTotal}
-                  onSettings={() => setActiveTab('settings')}
-                  onWrap={() => setShowMonthlyWrap(true)}
-                  theme={theme}
-                />
-              </Reveal>
+          <Reveal index={0}>
+            <HomeHeader greeting={greetingFor(new Date().getHours())} monthSpend={monthlySpendTotal} todaySpend={transactions.length > 0 ? todaySpend : undefined} onWrap={() => setShowMonthlyWrap(true)} theme={theme} />
+          </Reveal>
 
-              {transactions.length === 0 && !isRefreshing && (
-                <View>
-                    <SkeletonCard />
-                    <SkeletonCard />
-                </View>
-              )}
+          {!notifAccessEnabled && <Reveal index={1}><SmartTrackingBanner onPress={requestNotificationAccess} theme={theme} /></Reveal>}
 
-              {!notifAccessEnabled && (
-                <Reveal index={1}>
-                  <SmartTrackingBanner onPress={requestNotificationAccess} theme={theme} />
-                </Reveal>
-              )}
+          {transactions.length === 0 ? (
+            <Text style={[styles.body, { color: theme.textSecondary, paddingHorizontal: 4 }]}>
+              {isRefreshing ? 'Reading your bank messages' : 'Nothing here yet. Q fills this in as bank messages arrive.'}
+            </Text>
+          ) : (
+            <>
+              {shownTiles.length > 0 ? <Reveal index={1}><HomeTiles tiles={shownTiles} onOpen={setOpenTile} theme={theme} /></Reveal> : null}
+              <Reveal index={2}><QNoticed transactions={transactions} theme={theme} onExplore={() => setShowWowModal(true)} /></Reveal>
+              {shownCards.filter(c => !c.tile).map((c, i) => <Reveal key={c.id} index={i + 3}>{wideCards[c.id]()}</Reveal>)}
+            </>
+          )}
 
-              {/* Financial Wellness Card */}
-              {pinnedFeatures.includes('wellness') && (
-                <View style={{ marginBottom: 14 }}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('wellness')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <Reveal index={2}><WellnessCard scores={scores} theme={theme} /></Reveal>
-                </View>
-              )}
-
-              <Reveal index={3}>
-                <QNoticed transactions={transactions} theme={theme} onExplore={() => setShowWowModal(true)} />
-              </Reveal>
-
-              {/* Financial Persona Card */}
-              {pinnedFeatures.includes('persona') && (
-                <Reveal index={4}>
-                  <PersonaCard persona={behavioralProfile.persona} theme={theme} onClose={() => togglePin('persona')} />
-                </Reveal>
-              )}
-
-              {/* Dynamic Discipline Streaks Card */}
-              {pinnedFeatures.includes('streaks') && (
-                <Reveal index={5}>
-                <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('streaks')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Icon name="fire" size={16} color={C.warning} />
-                      <Text style={styles.cardHeaderTitle}>DISCIPLINE STREAKS</Text>
-                    </View>
-                    <TouchableOpacity style={styles.wrapButton} activeOpacity={0.8} onPress={() => setShowStreakModal(true)}>
-                      <Text style={styles.wrapButtonText}>Manage</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {Object.keys(activeStreaks).length === 0 ? (
-                    <Text style={{ color: C.textSecondary, fontSize: 13, textAlign: 'center', paddingVertical: 10, lineHeight: 19 }}>
-                      No habits selected. Tap "Manage" to choose which bad habits you want to break!
-                    </Text>
-                  ) : (
-                    Object.keys(activeStreaks).map(id => {
-                      const config = {
-                        late_night: { icon: 'weather-night', name: 'Late Night Spending', desc: 'No transactions 10PM-6AM' },
-                        weekend: { icon: 'party-popper', name: 'Weekend Splurging', desc: 'No large purchases on Sat/Sun' },
-                        dining_discipline: { icon: 'food-apple-outline', name: 'Dining & Delivery', desc: 'No Swiggy/Zomato/KFC/etc' },
-                        online_shopping: { icon: 'shopping-outline', name: 'Online Shopping', desc: 'No Amazon/Flipkart' },
-                        ride_hailing: { icon: 'car', name: 'Ride Hailing', desc: 'No Uber/Ola/Rapido' },
-                        coffee: { icon: 'coffee', name: 'Coffee', desc: 'No Starbucks/Cafe' }
-                      }[id as keyof typeof streakData | string];
-
-                      if (!config) return null;
-
-                      return (
-                        <View key={id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }}>
-                          <View style={[styles.insightIconBadge, { backgroundColor: `${C.warning}20`, marginRight: 12 }]}>
-                             <Icon name={(config as any).icon} size={16} color={C.warning} />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ color: C.textPrimary, fontSize: 15, fontWeight: '700' }}>{streakData[id] || 0} Days</Text>
-                            <Text style={{ color: C.textSecondary, fontSize: 12 }}>{(config as any).name}</Text>
-                          </View>
-                          <Text style={{ color: C.textSecondary, fontSize: 11, textAlign: 'right', flex: 0.5 }}>{(config as any).desc}</Text>
-                        </View>
-                      );
-                    })
-                  )}
-                </View>
-              </Reveal>
-              )}
-
-              {/* The 24-Hour Rule Card */}
-              {pinnedFeatures.includes('vault') && (
-                <Reveal index={6}>
-                <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('vault')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Icon name="timer-sand" size={16} color={C.accent} />
-                      <Text style={styles.cardHeaderTitle}>THE 24-HOUR RULE</Text>
-                    </View>
-                    <TouchableOpacity style={styles.wrapButton} activeOpacity={0.8} onPress={() => setShowPauseModal(true)}>
-                      <Text style={styles.wrapButtonText}>+ Add</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {pendingPurchases.length === 0 ? (
-                    <Text style={{ color: C.textSecondary, fontSize: 13, textAlign: 'center', paddingVertical: 10, lineHeight: 19 }}>
-                      Want to buy something? Add it here instead of buying it instantly. If you still want it in 24 hours, go for it!
-                    </Text>
-                  ) : (
-                    pendingPurchases.map(p => {
-                      const timeLeft = p.unlockTime - Date.now();
-                      const isUnlocked = timeLeft <= 0;
-                      const hoursLeft = Math.max(0, Math.ceil(timeLeft / (1000 * 60 * 60)));
-
-                      return (
-                        <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }}>
-                          <View style={{ flex: 1, marginRight: 12 }}>
-                            <Text style={{ color: C.textPrimary, fontSize: 15, fontWeight: '600' }}>{p.name}</Text>
-                            <Text style={{ color: C.textSecondary, fontSize: 12, marginTop: 2 }}>
-                              {isUnlocked ? 'Timer up! Did you buy it?' : `${hoursLeft}h left to decide`}
-                            </Text>
-                          </View>
-                          {isUnlocked ? (
-                            <View style={{ flexDirection: 'row', gap: 8 }}>
-                              <TouchableOpacity onPress={() => resolvePurchase(p.id, true)} style={{ backgroundColor: 'rgba(16,185,129,0.15)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}>
-                                <Text style={{ color: C.success, fontSize: 11, fontWeight: '700' }}>Bought</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity onPress={() => resolvePurchase(p.id, false)} style={{ backgroundColor: 'rgba(239,68,68,0.15)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}>
-                                <Text style={{ color: C.danger, fontSize: 11, fontWeight: '700' }}>Resisted</Text>
-                              </TouchableOpacity>
-                            </View>
-                          ) : (
-                            <Icon name="lock" size={22} color={C.accent} />
-                          )}
-                        </View>
-                      );
-                    })
-                  )}
-                </View>
-              </Reveal>
-              )}
-
-              {/* Behavioral Heatmap */}
-              {pinnedFeatures.includes('heatmap') && (
-                <Reveal index={7}>
-                <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('heatmap')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <Text style={styles.cardHeaderTitle}>30-DAY BEHAVIOR MAP</Text>
-                    {activeHeatmapDay !== null && behavioralProfile.heatmap[activeHeatmapDay] ? (
-                      <Text style={styles.heatmapSelectedText}>
-                        {behavioralProfile.heatmap[activeHeatmapDay].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: ₹{Math.round(behavioralProfile.heatmap[activeHeatmapDay].amount).toLocaleString('en-IN')}
-                      </Text>
-                    ) : (
-                      <Text style={styles.heatmapSelectedText}>Tap a day</Text>
-                    )}
-                  </View>
-
-                  <View style={styles.heatmapGrid}>
-                    {behavioralProfile.heatmap.map((day, i) => {
-                      let bgColor = 'rgba(255,255,255,0.05)';
-                      if (day.amount > 0 && !day.isImpulsive) bgColor = 'rgba(56,189,248,0.3)';
-                      if (day.amount > 0 && day.isImpulsive) bgColor = C.danger;
-                      const isSelected = activeHeatmapDay === i;
-
-                      return (
-                        <TouchableOpacity
-                          key={i}
-                          activeOpacity={0.75}
-                          onPress={() => setActiveHeatmapDay(activeHeatmapDay === i ? null : i)}
-                          style={[
-                            styles.heatmapCell,
-                            { backgroundColor: bgColor },
-                            isSelected && {
-                              borderWidth: 1.5, borderColor: '#FFFFFF',
-                              shadowColor: '#FFFFFF', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.6, shadowRadius: 6, elevation: 4,
-                            },
-                          ]}
-                        />
-                      );
-                    })}
-                  </View>
-
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-                    <Text style={styles.heatmapLegend}>Less</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <View style={[styles.heatmapCell, { width: 10, height: 10, backgroundColor: 'rgba(255,255,255,0.05)' }]} />
-                      <View style={[styles.heatmapCell, { width: 10, height: 10, backgroundColor: 'rgba(56,189,248,0.3)' }]} />
-                      <View style={[styles.heatmapCell, { width: 10, height: 10, backgroundColor: C.danger }]} />
-                      <Text style={styles.heatmapLegend}>More / Impulsive</Text>
-                    </View>
-                  </View>
-                </View>
-              </Reveal>
-              )}
-
-              {/* Digital Subscriptions Card */}
-              {pinnedFeatures.includes('subs') && (
-                <View style={[styles.glassCard, { padding: 20, marginBottom: 14, borderColor: 'rgba(56,189,248,0.22)' }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('subs')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={styles.cardTopRow}>
-                    <View style={styles.cardTitleWithIcon}>
-                      <View style={[styles.iconBadge, { backgroundColor: 'rgba(56,189,248,0.14)' }]}>
-                        <Icon name="movie-open-outline" size={16} color={C.accent} />
-                      </View>
-                      <Text style={[styles.cardHeaderTitle, { marginBottom: 0, color: C.accent }]}>SUBSCRIPTIONS</Text>
-                    </View>
-                    {recurringCharges.knownSubscriptions.length > 0 && (
-                      <Text style={styles.cardTopRowValue}>₹{recurringCharges.totalSubsCost.toLocaleString('en-IN')}/mo</Text>
-                    )}
-                  </View>
-
-                  {recurringCharges.knownSubscriptions.length === 0 ? (
-                    <View style={{ alignItems: 'center', paddingVertical: 14 }}>
-                      <Icon name="check-circle-outline" size={32} color={C.success} style={{ marginBottom: 8 }} />
-                      <Text style={{ color: C.success, fontSize: 13.5, fontWeight: '700', marginBottom: 6, letterSpacing: 0.4 }}>NO SUBSCRIPTION LEAKS</Text>
-                      <Text style={{ color: C.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
-                        Great job! We didn't find any sneaky digital subscriptions in your history. Keep it up!
-                      </Text>
-                    </View>
-                  ) : (
-                    <>
-                      <Text style={{ color: C.textSecondary, fontSize: 13, marginBottom: 14, lineHeight: 18 }}>
-                        You have {recurringCharges.knownSubscriptions.length} active digital subscriptions.
-                      </Text>
-                      {recurringCharges.knownSubscriptions.map((l: any, i: number) => (
-                        <View key={i} style={styles.leakRow}>
-                          <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                <Text style={styles.leakMerchant}>{l.merchant}</Text>
-                                {l.confidence === 'high' && (
-                                    <View style={{ backgroundColor: 'rgba(16,185,129,0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                                        <Text style={{ color: C.success, fontSize: 8, fontWeight: '800' }}>VERIFIED</Text>
-                                    </View>
-                                )}
-                                {l.hasPriceIncrease && (
-                                    <View style={{ backgroundColor: 'rgba(239,68,68,0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                                        <Text style={{ color: C.danger, fontSize: 8, fontWeight: '800' }}>PRICE UP</Text>
-                                    </View>
-                                )}
-                            </View>
-                            <Text style={styles.leakCount}>
-                                {l.billingCycle === 'monthly' ? 'Monthly' : l.billingCycle === 'yearly' ? 'Yearly' : `Charged ${l.count} times`}
-                                {l.nextExpectedDate && ` · Next: ${new Date(l.nextExpectedDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
-                            </Text>
-                          </View>
-                          <View style={{ alignItems: 'flex-end' }}>
-                            <Text style={styles.leakAmount}>₹{l.amount.toLocaleString('en-IN')}</Text>
-                          </View>
-                        </View>
-                      ))}
-                    </>
-                  )}
-                </View>
-              )}
-
-              {/* Repetitive Payments Card */}
-              {pinnedFeatures.includes('repetitive') && recurringCharges.repetitivePayments.length > 0 && (
-                <View style={[styles.glassCard, { padding: 20, marginBottom: 14, borderColor: 'rgba(245,158,11,0.22)' }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('repetitive')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={styles.cardTopRow}>
-                    <View style={styles.cardTitleWithIcon}>
-                      <View style={[styles.iconBadge, { backgroundColor: 'rgba(245,158,11,0.14)' }]}>
-                        <Icon name="alert-circle-outline" size={16} color={C.warning} />
-                      </View>
-                      <Text style={[styles.cardHeaderTitle, { marginBottom: 0, color: C.warning }]}>REPETITIVE PAYMENTS</Text>
-                    </View>
-                    <Text style={[styles.cardTopRowValue, { color: C.warning }]}>₹{recurringCharges.totalRepetitiveCost.toLocaleString('en-IN')}/mo</Text>
-                  </View>
-                  <Text style={{ color: C.textSecondary, fontSize: 13, marginBottom: 14, lineHeight: 18 }}>
-                    We detected {recurringCharges.repetitivePayments.length} recurring charges (food delivery, cab commutes, bills, recharges). Tap to view dates.
-                  </Text>
-
-                  {(showAllRepetitive ? recurringCharges.repetitivePayments : recurringCharges.repetitivePayments.slice(0, 3)).map((l: any, i: number) => {
-                    const key = `${l.merchant}-${l.amount}`;
-                    const isExpanded = expandedCharge === key;
-
-                    return (
-                      <View key={i} style={{ borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }}>
-                        <TouchableOpacity
-                          style={styles.leakRow}
-                          activeOpacity={0.75}
-                          onPress={() => setExpandedCharge(isExpanded ? null : key)}
-                        >
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.leakMerchant}>{l.merchant}</Text>
-                            <Text style={styles.leakCount}>
-                                Charged {l.count} times · Tap to {isExpanded ? 'hide' : 'expand'}
-                            </Text>
-                          </View>
-                          <Text style={styles.leakAmount}>₹{l.amount.toLocaleString('en-IN')} total</Text>
-                        </TouchableOpacity>
-
-                        {isExpanded && (
-                          <View style={styles.expandedList}>
-                            {l.transactions.map((t: any, tIdx: number) => (
-                              <Text key={tIdx} style={styles.expandedText}>
-                                • {new Date(t.date).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                              </Text>
-                            ))}
-                          </View>
-                        )}
-                      </View>
-                    );
-                  })}
-
-                  {recurringCharges.repetitivePayments.length > 3 && (
-                    <TouchableOpacity
-                      style={{ alignItems: 'center', paddingVertical: 14, marginTop: 4 }}
-                      activeOpacity={0.75}
-                      onPress={() => setShowAllRepetitive(!showAllRepetitive)}
-                    >
-                      <Text style={{ color: C.warning, fontSize: 12, fontWeight: 'bold' }}>
-                        {showAllRepetitive ? 'View Less' : `View ${recurringCharges.repetitivePayments.length - 3} More`}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-
-              {/* AI behavior feed ... (similarly for others) */}
-              {pinnedFeatures.includes('feed') && behaviorFeed.length > 0 && (
-                <View style={{ marginBottom: 14 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <Text style={styles.cardHeaderTitle}>AI BEHAVIOR FEED</Text>
-                    <TouchableOpacity onPress={() => togglePin('feed')} style={{ opacity: 0.5, marginRight: 10 }}>
-                        <Icon name="close-circle-outline" size={16} color={C.textSecondary} />
-                    </TouchableOpacity>
-                  </View>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ paddingRight: 20 }}
-                  >
-                    {behaviorFeed.map((insight, i) => (
-                      <TouchableOpacity
-                        key={i}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                            if ((insight as any).type === 'sweep') {
-                                const amount = (insight as any).value;
-                                const tripGoal = goals.find(g => g.name.toLowerCase().includes('trip') || g.name.toLowerCase().includes('iceland'));
-                                if (tripGoal) {
-                                    Alert.alert(
-                                        "Vault Sweep",
-                                        `Move ₹${amount.toLocaleString('en-IN')} surplus into your '${tripGoal.name}' vault?`,
-                                        [
-                                            { text: "Cancel", style: "cancel" },
-                                            { text: "Sweep ❄️", onPress: () => {
-                                                const updated = goals.map(g => g.id === tripGoal.id ? { ...g, current: g.current + amount } : g);
-                                                setGoals(updated);
-                                                saveState({ goals: updated });
-                                                triggerHaptic(50);
-                                                Alert.alert("Success", "Funds swept into vault! 🎉");
-                                            }}
-                                        ]
-                                    );
-                                } else {
-                                    Alert.alert("No Vault Found", "Create a 'Trip' goal in your Savings Vault to use the sweep feature!");
-                                }
-                            }
-                        }}
-                        style={[styles.insightCard, { borderColor: `${insight.color}30` }]}
-                      >
-                        <View style={[styles.insightIconBadge, { backgroundColor: `${insight.color}20` }]}>
-                          <Icon name={insight.icon} size={16} color={insight.color} />
-                        </View>
-                        <Text style={[styles.insightTitle, { color: insight.color }]}>{insight.title}</Text>
-                        <Text style={[styles.insightText, { color: theme.textPrimary }]}>{insight.text}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
-
-              {/* AI Monthly Forecast Card */}
-              {pinnedFeatures.includes('forecast') && (
-                <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('forecast')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-                    <View style={[styles.iconBadge, { backgroundColor: 'rgba(56,189,248,0.14)', marginRight: 12 }]}>
-                      <Icon name="chart-line" size={16} color={C.accent} />
-                    </View>
-                    <View>
-                      <Text style={styles.cardHeaderTitle}>NEXT MONTH FORECAST</Text>
-                      <Text style={styles.subtleText}>Based on your current spending velocity</Text>
-                    </View>
-                  </View>
-
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <View>
-                      <Text style={{ color: C.textSecondary, fontSize: 12, marginBottom: 4 }}>Projected Spend</Text>
-                      <Text style={{ color: C.textPrimary, fontSize: 22, fontWeight: '800', fontFamily: Typography.fontFamilyBold }}>
-                        ₹{(monthlyForecast?.projectedSpend || 0).toLocaleString('en-IN')}
-                      </Text>
-                    </View>
-
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ color: C.textSecondary, fontSize: 12, marginBottom: 4 }}>Overspend Risk</Text>
-                      <Text style={{ color: monthlyForecast?.riskColor || C.accent, fontSize: 22, fontWeight: '800', fontFamily: Typography.fontFamilyBold }}>
-                        {monthlyForecast?.overspendRisk || 0}%
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.riskBarBackground}>
-                    <View style={[
-                      styles.riskBarFill,
-                      {
-                        width: `${monthlyForecast?.overspendRisk || 0}%`,
-                        backgroundColor: monthlyForecast?.riskColor || C.accent
-                      }
-                    ]} />
-                  </View>
-
-                  <Text style={{ color: monthlyForecast?.riskColor || C.accent, fontSize: 11, fontWeight: '700', marginTop: 8, textAlign: 'right', fontFamily: Typography.fontFamilyBold }}>
-                    {(monthlyForecast?.riskLevel || 'LOW').toUpperCase()} RISK
-                  </Text>
-                </View>
-              )}
-
-              {/* Savings Goals Card */}
-              {pinnedFeatures.includes('goals') && (
-                <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('goals')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                    <Text style={styles.cardHeaderTitle}>SAVINGS VAULT</Text>
-                    <TouchableOpacity onPress={() => setShowAddGoalModal(true)}>
-                      <Text style={{ color: C.accent, fontSize: 12, fontWeight: 'bold' }}>+ New Goal</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {goals.length === 0 ? (
-                    <Text style={{ color: C.textSecondary, fontSize: 13, textAlign: 'center', paddingVertical: 10 }}>
-                      No goals yet. Tap "+ New Goal" to start your vault!
-                    </Text>
-                  ) : (
-                    goals.map((goal: any) => {
-                      const pct = Math.min((goal.current / goal.target) * 100, 100);
-                      return (
-                        <View key={goal.id} style={styles.goalRow}>
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-                            <Text style={styles.goalName}>{goal.name}</Text>
-                            <Text style={styles.goalMeta}>₹{goal.current.toLocaleString('en-IN')} / ₹{goal.target.toLocaleString('en-IN')}</Text>
-                          </View>
-                          <View style={styles.goalProgressBg}>
-                            <View style={[styles.goalProgressFill, { width: `${pct}%`, backgroundColor: goal.color }]} />
-                          </View>
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
-                            <Text style={styles.goalDeadline}>{Math.round(pct)}% complete</Text>
-                            <TouchableOpacity
-                              style={[styles.depositButton, { borderColor: `${goal.color}50` }]}
-                              onPress={() => setDepositGoalId(goal.id)}
-                            >
-                              <Text style={[styles.depositButtonText, { color: goal.color }]}>+ Deposit</Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      );
-                    })
-                  )}
-                </View>
-              )}
-
-              {/* Premium Weekly Spending Chart */}
-              {pinnedFeatures.includes('chart') && (
-                <View style={[styles.glassCard, { padding: 20, marginBottom: 14 }]}>
-                  <TouchableOpacity
-                    onPress={() => togglePin('chart')}
-                    style={{ position: 'absolute', right: 10, top: 10, zIndex: 10, opacity: 0.5 }}
-                  >
-                    <Icon name="close-circle-outline" size={18} color={C.textSecondary} />
-                  </TouchableOpacity>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                    <Text style={styles.cardHeaderTitle}>WEEKLY SPENDING</Text>
-                    <Text style={styles.subtleText}>
-                      Total: ₹{Math.round(monthlyWeeklyData[activeWeekIndex]?.data.reduce((a: any, b: any) => a + b.amount, 0) || 0).toLocaleString('en-IN')}
-                    </Text>
-                  </View>
-
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={{ flexDirection: 'row', marginBottom: 16, maxHeight: 36 }}
-                    contentContainerStyle={{ alignItems: 'center' }}
-                  >
-                    {monthlyWeeklyData.map((week, i) => (
-                      <TouchableOpacity
-                        key={i}
-                        activeOpacity={0.8}
-                        style={[styles.weekChip, activeWeekIndex === i && styles.weekChipActive, { marginRight: 8 }]}
-                        onPress={() => { setActiveWeekIndex(i); setActiveDay(null); }}
-                      >
-                        <Text style={[styles.weekChipText, activeWeekIndex === i && styles.weekChipTextActive]}>Week {week.weekNum}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-
-                  {monthlyWeeklyData[activeWeekIndex] && (
-                    <PremiumChart
-                      data={monthlyWeeklyData[activeWeekIndex].data}
-                      activeDay={activeDay}
-                      setActiveDay={setActiveDay}
-                      maxValue={globalMaxSpend}
-                      theme={theme}
-                    />
-                  )}
-                </View>
-              )}
-
-              {/* Manage Dashboard Widgets Footer */}
-              {pinnedFeatures.length < 11 && (
-                <TouchableOpacity
-                    onPress={() => setActiveTab('settings')}
-                    style={[styles.glassCard, { padding: 16, alignItems: 'center', borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.2)', backgroundColor: 'transparent' }]}
-                >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Icon name="plus-circle-outline" size={16} color={C.textSecondary} />
-                        <Text style={{ color: C.textSecondary, fontSize: 12, fontWeight: '700' }}>MANAGE DASHBOARD WIDGETS</Text>
-                    </View>
-                </TouchableOpacity>
-              )}
-            </Animated.View>
+          <Button kind="text" label="Choose what shows here" onPress={() => setShowCardPicker(true)} theme={theme} color={theme.textSecondary} style={{ marginTop: 6 }} />
         </ScrollView>
       ) : activeTab === 'transactions' ? (
         <TransactionsScreen
@@ -2089,6 +1538,8 @@ export default function App() {
           theme={theme}
           handleLabelTransaction={handleLabelTransaction}
           onSetCategory={handleSetCategory}
+          unsorted={unsorted.length}
+          onSort={() => setShowSort(true)}
           handleToggleEmergency={handleToggleEmergency}
         />
       ) : activeTab === 'budgets' ? (
@@ -2113,154 +1564,92 @@ export default function App() {
         />
       )}
 
-      {/* Modals */}
-      <Modal animationType="slide" transparent visible={showBriefing} onRequestClose={() => setShowBriefing(false)}>
-        <View style={styles.briefingOverlay}>
-          <View style={styles.briefingCard}>
-            <View style={styles.briefingIconRing}><Text style={styles.briefingIconGlyph}>☀️</Text></View>
-            <Text style={styles.briefingTitle}>Good Morning</Text>
-            {isFetchingBriefing ? <ActivityIndicator color={C.accent} size="large" /> : (
-              <>
-                <Text style={styles.briefingText}>{morningBriefing}</Text>
-                {morningQuote && (
-                  <View style={styles.quoteBox}>
-                    <Text style={styles.quoteText}>"{morningQuote.split(' - ')[0]}"</Text>
-                    <Text style={styles.quoteAuthor}>- {morningQuote.split(' - ')[1]}</Text>
-                  </View>
-                )}
-                <TouchableOpacity style={styles.briefingButton} onPress={() => setShowBriefing(false)}><Text style={styles.briefingButtonText}>Let's go</Text></TouchableOpacity>
-              </>
-            )}
-          </View>
-        </View>
-      </Modal>
+      {/* Sheets */}
+      <Sheet visible={openTile !== null} onClose={() => setOpenTile(null)} title={HOME_CARDS.find(c => c.id === openTile)?.name || ''} theme={theme}>
+        <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>{openTile ? details[openTile]?.() : null}</ScrollView>
+      </Sheet>
+      <CardPicker visible={showCardPicker} onClose={() => setShowCardPicker(false)} pinned={pinnedFeatures} onToggle={togglePin} theme={theme} />
 
-      <Modal animationType="slide" transparent visible={showAddGoalModal} onRequestClose={() => setShowAddGoalModal(false)}>
-        <View style={styles.briefingOverlay}>
-          <View style={styles.briefingCard}>
-            <Text style={styles.briefingTitle}>Create a Goal</Text>
-            <TextInput style={styles.goalInput} placeholder="Goal Name" placeholderTextColor="#555" value={newGoalName} onChangeText={setNewGoalName} />
-            <TextInput style={styles.goalInput} placeholder="Target Amount" placeholderTextColor="#555" keyboardType="numeric" value={newGoalTarget} onChangeText={setNewGoalTarget} />
-            <TextInput style={styles.goalInput} placeholder="Current Saved" placeholderTextColor="#555" keyboardType="numeric" value={newGoalCurrent} onChangeText={setNewGoalCurrent} />
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
-              <TouchableOpacity style={[styles.briefingButton, { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)' }]} onPress={() => setShowAddGoalModal(false)}><Text style={styles.briefingButtonText}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.briefingButton, { flex: 1 }]} onPress={handleAddGoal}><Text style={styles.briefingButtonText}>Save</Text></TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <Sheet visible={showBriefing} onClose={() => setShowBriefing(false)} title="Today" theme={theme}>
+        {isFetchingBriefing ? <ActivityIndicator color={theme.textSecondary} style={{ marginVertical: 24 }} /> : (
+          <>
+            <Text style={[styles.body, { color: theme.textPrimary }]}>{morningBriefing}</Text>
+            {morningQuote ? (
+              <View style={[styles.quote, { borderTopColor: theme.border }]}>
+                <Text style={[styles.body, { color: theme.textSecondary }]}>{morningQuote.split(' - ')[0]}</Text>
+                {morningQuote.split(' - ')[1] ? <Text style={[styles.small, { color: theme.textSecondary, marginTop: 6 }]}>{morningQuote.split(' - ')[1]}</Text> : null}
+              </View>
+            ) : null}
+            <Button label="Start the day" onPress={() => setShowBriefing(false)} theme={theme} style={styles.sheetButton} />
+          </>
+        )}
+      </Sheet>
 
-      <Modal animationType="slide" transparent visible={showPauseModal} onRequestClose={() => setShowPauseModal(false)}>
-        <View style={styles.briefingOverlay}>
-          <View style={styles.briefingCard}>
-            <Text style={styles.briefingTitle}>24-Hour Rule</Text>
-            <TextInput style={styles.goalInput} placeholder="What to buy?" placeholderTextColor="#555" value={pauseName} onChangeText={setPauseName} />
-            <TextInput style={styles.goalInput} placeholder="Price" placeholderTextColor="#555" keyboardType="numeric" value={pauseAmount} onChangeText={setPauseAmount} />
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
-              <TouchableOpacity style={[styles.briefingButton, { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)' }]} onPress={() => setShowPauseModal(false)}><Text style={styles.briefingButtonText}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.briefingButton, { flex: 1 }]} onPress={addPendingPurchase}><Text style={styles.briefingButtonText}>Lock</Text></TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <Sheet visible={showAddGoalModal} onClose={() => setShowAddGoalModal(false)} title="New goal" theme={theme}>
+        <Field theme={theme} placeholder="What for?" value={newGoalName} onChangeText={setNewGoalName} />
+        <Field theme={theme} placeholder="Target amount" keyboardType="numeric" value={newGoalTarget} onChangeText={setNewGoalTarget} />
+        <Field theme={theme} placeholder="Saved so far" keyboardType="numeric" value={newGoalCurrent} onChangeText={setNewGoalCurrent} />
+        <Button label="Save goal" onPress={handleAddGoal} theme={theme} style={styles.sheetButton} />
+      </Sheet>
 
-      <Modal animationType="slide" transparent visible={showStreakModal} onRequestClose={() => setShowStreakModal(false)}>
-        <View style={styles.briefingOverlay}>
-          <View style={[styles.briefingCard, { maxHeight: '80%' }]}>
-            <Text style={styles.briefingTitle}>Streaks</Text>
-            <ScrollView style={{ width: '100%' }}>
-              {['late_night', 'weekend', 'dining_discipline', 'online_shopping', 'ride_hailing', 'coffee'].map(id => (
-                <TouchableOpacity key={id} style={[styles.habitRow, !!activeStreaks[id] && { borderColor: C.accent }]} onPress={() => {
-                  const updated = { ...activeStreaks };
-                  if (updated[id]) {
-                    delete updated[id];
-                  } else {
-                    updated[id] = Date.now();
-                  }
-                  setActiveStreaks(updated); saveState({ activeStreaks: updated });
-                }}>
-                  <Text style={{ color: '#FFF' }}>{id.replace('_', ' ').toUpperCase()}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <TouchableOpacity style={styles.briefingButton} onPress={() => setShowStreakModal(false)}><Text style={styles.briefingButtonText}>Done</Text></TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <Sheet visible={depositGoalId !== null} onClose={() => { setDepositGoalId(null); setDepositAmount(''); }} title="Add money" sub={goals.find(g => g.id === depositGoalId)?.name} theme={theme}>
+        <Field theme={theme} placeholder="Amount" keyboardType="numeric" value={depositAmount} onChangeText={setDepositAmount} />
+        <Button label="Add" onPress={handleDepositFunds} theme={theme} style={styles.sheetButton} />
+      </Sheet>
+
+      <Sheet visible={showPauseModal} onClose={() => setShowPauseModal(false)} title="Wait a day" sub="If you still want it in 24 hours, go for it." theme={theme}>
+        <Field theme={theme} placeholder="What do you want to buy?" value={pauseName} onChangeText={setPauseName} />
+        <Field theme={theme} placeholder="Price" keyboardType="numeric" value={pauseAmount} onChangeText={setPauseAmount} />
+        <Button label="Start waiting" onPress={addPendingPurchase} theme={theme} style={styles.sheetButton} />
+      </Sheet>
+
+      <Sheet visible={showStreakModal} onClose={() => setShowStreakModal(false)} title="Streaks" sub="Pick the habits you want to break." theme={theme}>
+        <ScrollView style={{ flexGrow: 0 }}>
+          {HABITS.map(h => {
+            const on = !!activeStreaks[h.id];
+            return (
+              <View key={h.id} style={[styles.habit, { borderBottomColor: theme.border }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.body, { color: theme.textPrimary }]}>{h.name}</Text>
+                  <Text style={[styles.small, { color: theme.textSecondary }]}>{h.rule}</Text>
+                </View>
+                <Toggle label={h.name} value={on} onChange={() => toggleHabit(h.id)} theme={theme} />
+              </View>
+            );
+          })}
+        </ScrollView>
+      </Sheet>
 
       <WowModal visible={showWowModal} onClose={() => setShowWowModal(false)} transactions={transactions} scores={scores} recurringCharges={recurringCharges} monthlyForecast={monthlyForecast} theme={theme} />
-      <MonthlyWrapModal visible={showMonthlyWrap} onClose={() => setShowMonthlyWrap(false)} scores={scores} wrapData={monthlyWrapData} wellnessColor={getDynamicScoreColor(scores.wellness, 'higher_is_better', theme)} theme={theme} />
+      <MonthlyWrapModal visible={showMonthlyWrap} onClose={() => setShowMonthlyWrap(false)} scores={scores} wrapData={monthlyWrapData} theme={theme} />
+
+      <SortPayees visible={showSort} onClose={() => setShowSort(false)} payees={unsorted} onPick={setPayeeCategory} theme={theme} />
 
       <FloatingTabBar active={activeTab as TabId} onChange={(t) => setActiveTab(t)} theme={theme} />
     </View>
   );
 }
 
+function greetingFor(hour: number): string {
+  if (hour < 12) { return 'Good morning'; }
+  if (hour < 17) { return 'Good afternoon'; }
+  return hour < 22 ? 'Good evening' : 'Working late?';
+}
+
 const styles = StyleSheet.create({
-  darkContainer: { flex: 1, paddingHorizontal: 20, paddingTop: 50 },
-  onboardingContent: { flex: 1, justifyContent: 'center' },
-  logo: { color: "#FFFFFF", fontSize: 36, fontWeight: '900', marginBottom: 20 },
-  onboardingTitle: { color: "#FFFFFF", fontSize: 30, fontWeight: '800', marginBottom: 12 },
-  onboardingSubtext: { color: "#E0E0E0", fontSize: 16, lineHeight: 24 },
-  primaryButton: { padding: 18, borderRadius: 18, alignItems: 'center', marginBottom: 20 },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 30 },
-  greeting: { color: "#E0E0E0", fontSize: 14, marginBottom: 4 },
-  syncPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
-  wrapButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.06)', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 980, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  wrapButtonText: { color: "#FFFFFF", fontSize: 12.5, fontWeight: '600' },
-  glassCard: { backgroundColor: "rgba(255,255,255,0.03)", borderRadius: 24, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", borderTopColor: "rgba(255,255,255,0.15)", marginBottom: 16, padding: 20 },
-  glassCardHeavy: { backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 26, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", borderTopColor: "rgba(255,255,255,0.25)", marginBottom: 16, padding: 24 },
-  cardHeaderTitle: { color: "#FFFFFF", fontSize: 11, fontWeight: '800', letterSpacing: 1.8, marginBottom: 18, opacity: 0.8 },
-  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  cardTitleWithIcon: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  cardTopRowValue: { fontSize: 14, fontWeight: '700' },
-  subtleText: { color: "#E0E0E0", fontSize: 12 },
-  iconBadge: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  personaIconBadge: { width: 56, height: 56, borderRadius: 18, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
-  personaLabel: { color: "#FFFFFF", fontSize: 10, fontWeight: '800', letterSpacing: 1.2, marginBottom: 4, opacity: 0.7 },
-  personaName: { color: "#FFFFFF", fontSize: 18, fontWeight: '800', marginBottom: 4 },
-  personaDesc: { color: "#E0E0E0", fontSize: 12, lineHeight: 17 },
-  heatmapGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' },
-  heatmapCell: { width: 26, height: 26, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.05)' },
-  heatmapLegend: { color: "#E0E0E0", fontSize: 10, fontWeight: '600' },
-  heatmapSelectedText: { color: "#FFFFFF", fontSize: 12, fontWeight: '700' },
-  leakRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
-  leakMerchant: { color: "#FFFFFF", fontSize: 15, fontWeight: '600' },
-  leakCount: { color: "#E0E0E0", fontSize: 11, marginTop: 2 },
-  leakAmount: { color: "#FFFFFF", fontSize: 15, fontWeight: '700' },
-  expandedList: { paddingLeft: 10, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: 8 },
-  expandedText: { color: "#E0E0E0", fontSize: 11, marginBottom: 4 },
-  insightCard: { width: 260, backgroundColor: "rgba(255,255,255,0.04)", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", borderRadius: 24, padding: 20, marginRight: 12 },
-  insightIconBadge: { width: 32, height: 32, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginBottom: 14 },
-  insightTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginBottom: 8 },
-  insightText: { color: "#FFFFFF", fontSize: 13, lineHeight: 19 },
-  riskBarBackground: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden', marginTop: 12 },
-  riskBarFill: { height: '100%', borderRadius: 4 },
-  goalRow: { marginBottom: 18 },
-  goalName: { color: "#FFFFFF", fontSize: 14, fontWeight: '700' },
-  goalMeta: { color: "#E0E0E0", fontSize: 12 },
-  goalProgressBg: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden', marginVertical: 6 },
-  goalProgressFill: { height: '100%', borderRadius: 4 },
-  goalDeadline: { color: "#E0E0E0", fontSize: 11 },
-  goalInput: { width: '100%', backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", borderRadius: 14, padding: 14, color: "#FFFFFF", fontSize: 15, marginBottom: 12 },
-  depositButton: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(255,255,255,0.03)' },
-  depositButtonText: { fontSize: 11, fontWeight: '700' },
-  weekChip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', marginRight: 10 },
-  weekChipActive: { backgroundColor: 'rgba(56,189,248,0.15)', borderColor: 'rgba(56,189,248,0.4)' },
-  weekChipText: { color: "#E0E0E0", fontSize: 12, fontWeight: '600' },
-  weekChipTextActive: { fontWeight: '700' },
-  habitRow: { flexDirection: 'row', alignItems: 'center', padding: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", borderRadius: 16, marginBottom: 10 },
-  briefingOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  briefingCard: { width: '100%', backgroundColor: "rgba(255,255,255,0.05)", borderWidth: 1, borderColor: 'rgba(56,189,248,0.28)', borderRadius: 32, padding: 32, alignItems: 'center' },
-  briefingIconRing: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(56,189,248,0.12)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  briefingIconGlyph: { fontSize: 28 },
-  briefingTitle: { color: "#FFFFFF", fontSize: 24, fontWeight: '800', marginBottom: 16 },
-  briefingText: { color: "#FFFFFF", fontSize: 15, lineHeight: 23, textAlign: 'center', marginBottom: 28 },
-  briefingButton: { paddingVertical: 14, paddingHorizontal: 32, borderRadius: 16, width: '100%', alignItems: 'center' },
-  briefingButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  quoteBox: { backgroundColor: 'rgba(255,255,255,0.03)', padding: 16, borderRadius: 16, marginBottom: 24, width: '100%' },
-  quoteText: { color: "#FFFFFF", fontSize: 14, fontStyle: 'italic', textAlign: 'center' },
-  quoteAuthor: { color: "#E0E0E0", fontSize: 12, textAlign: 'right', marginTop: 8 },
-  activeDot: { width: 4, height: 4, borderRadius: 2, marginTop: 4 },
+  screen: { flex: 1, paddingHorizontal: GUTTER, paddingTop: 50 },
+  centered: { justifyContent: 'center', alignItems: 'center' },
+  lock: { zIndex: 10000, justifyContent: 'center', alignItems: 'center', padding: 36 },
+  bleed: { position: 'absolute', top: 0, left: 0, right: 0 },
+  onboarding: { flex: 1, justifyContent: 'flex-end', paddingBottom: 30 },
+  onboardingCoin: { alignSelf: 'center', marginBottom: 56 },
+  headline: { fontSize: 38, lineHeight: 50, fontFamily: Typography.fontFamilyMedium },
+  headlineLight: { fontFamily: Typography.light },
+  sheetScroll: { flexGrow: 0 },
+  lead: { fontSize: TypeScale.lead },
+  body: { fontSize: TypeScale.body, lineHeight: 24 },
+  small: { fontSize: TypeScale.micro, lineHeight: 19 },
+  quote: { borderTopWidth: 1, marginTop: 20, paddingTop: 16 },
+  sheetButton: { marginTop: 22 },
+  habit: { flexDirection: 'row', alignItems: 'center', minHeight: 62, borderBottomWidth: 1, paddingVertical: 10 },
 });
