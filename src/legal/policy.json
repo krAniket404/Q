@@ -1,0 +1,49 @@
+{
+  "version": "2026-12-10",
+  "title": "Q Privacy Policy",
+  "intro": "Q is a money-habits app in alpha testing. This page explains, in plain words, what Q reads, what it keeps on your phone, what it uploads, and how to get your data deleted.",
+  "consentShort": "Q reads only bank and UPI transaction messages on your phone, to show how you spend. It ignores one-time passwords and personal chats. The amount, merchant, category and date of each transaction are saved to your private Q account so your data is there when you log in again. Your data is never sold.",
+  "sections": [
+    { "heading": "What Q reads on your phone", "body": [
+      "With your permission, Q reads text messages that come from bank-style senders (for example HDFCBK or SBIUPI) and look like a payment or a credit. It looks at the last 12 months, and at new messages as they arrive.",
+      "One-time passwords, messages from ordinary phone numbers, offers, failed payments and bill reminders are discarded on your phone before the app uses them. Q does not read or store them."
+    ]},
+    { "heading": "What stays on your phone", "body": [
+      "The text of the bank messages Q uses is kept on your phone only. It is not uploaded.",
+      "Logging out clears Q's data from that phone."
+    ]},
+    { "heading": "What is uploaded to your account", "body": [
+      "For each transaction: the amount, merchant name, category, date and whether it was money out or in.",
+      "Your answers to \"worth it\" and \"impulsive\" prompts, and the settings of the personal model built from them.",
+      "Your email address and your chosen mode.",
+      "Q does not upload the text of your messages, your phone number, your contacts or your bank account numbers."
+    ]},
+    { "heading": "Why", "body": [
+      "To show your spending patterns, score your habits, send you well-timed reminders, and let you see your data again after you log in on a new phone."
+    ]},
+    { "heading": "Who handles your data", "body": [
+      "Your account and transactions are stored with Supabase, our database and login provider.",
+      "If the AI Coach is switched on, a short summary of your spending (totals, not message text or names) may be sent to Google's Gemini service to word an answer.",
+      "We do not sell your data and we do not show ads."
+    ]},
+    { "heading": "Permissions Q asks for", "body": [
+      "Read SMS and Receive SMS: to find bank transaction messages, as described above.",
+      "Notifications and exact alarms: to send the reminders you choose, at the right time.",
+      "Run at start-up: so reminders come back after the phone restarts.",
+      "Biometrics: only if you turn on the app lock."
+    ]},
+    { "heading": "Keeping it and deleting it", "body": [
+      "We keep your data until you ask us to delete it. To delete your account and everything uploaded for it, email {{contact}} from the address you signed up with. We will confirm once it is done.",
+      "You can withdraw SMS permission at any time in your phone's Settings > Apps > Q > Permissions. Q will then stop reading messages."
+    ]},
+    { "heading": "Security", "body": [
+      "Data travels over encrypted connections. Each account is set up so it can reach only its own records. No system is perfectly secure, and Q is still in alpha, so please do not rely on it for anything critical."
+    ]},
+    { "heading": "Who can use Q", "body": [
+      "Q is meant for people aged 18 and over."
+    ]},
+    { "heading": "Changes and contact", "body": [
+      "If this policy changes in a way that matters, Q will ask you to agree again. Questions or complaints: {{contact}}."
+    ]}
+  ]
+}
