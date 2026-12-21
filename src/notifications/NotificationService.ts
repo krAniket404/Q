@@ -8,12 +8,14 @@ import { BudgetStatus, PlannedNotification, detectPayday, planNotifications } fr
 import { NotificationPrefs, sanitizePrefs } from '../ml/notificationPrefs';
 import { FeedbackState, Outcome, recordOutcome, recordShown } from '../ml/feedback';
 import { diffSchedule } from '../ml/scheduleDiff';
+import { NudgeRecord, appendNudge, resolveNudges } from '../ml/nudgeLog';
+import { Weights, DEFAULT_WEIGHTS, buildSamples, learnWeights, sanitizeWeights } from '../ml/learn';
 import { QNotificationsNative, getNative } from './native';
 
 export interface Storage { load(key: string): Promise<string | null>; save(key: string, value: string): Promise<void>; }
 export interface Deps { native: QNotificationsNative | null; storage: Storage; now: () => Date; }
 
-const KEYS = { prefs: 'qn:prefs:v1', feedback: 'qn:feedback:v1', plan: 'qn:plan:v1', budgets: 'budgets:v1', asked: 'qn:asked:v1' };
+const KEYS = { prefs: 'qn:prefs:v1', feedback: 'qn:feedback:v1', plan: 'qn:plan:v1', budgets: 'budgets:v1', asked: 'qn:asked:v1', nudges: 'qn:nudges:v1', weights: 'qn:weights:v1', learned: 'qn:learned:v1' };
 
 export const defaultDeps = (): Deps => ({
   native: getNative(),
@@ -29,6 +31,8 @@ const parse = <T,>(raw: string | null, fallback: T): T => { try { return raw ? (
 export const loadPrefs = async (d: Deps = defaultDeps()): Promise<NotificationPrefs> => sanitizePrefs(parse(await d.storage.load(KEYS.prefs), null));
 export const savePrefs = (p: NotificationPrefs, d: Deps = defaultDeps()) => d.storage.save(KEYS.prefs, JSON.stringify(sanitizePrefs(p)));
 export const loadFeedback = async (d: Deps = defaultDeps()): Promise<FeedbackState> => parse<FeedbackState>(await d.storage.load(KEYS.feedback), {});
+export const loadNudgeLog = async (d: Deps = defaultDeps()): Promise<NudgeRecord[]> => { const v = parse<NudgeRecord[]>(await d.storage.load(KEYS.nudges), []); return Array.isArray(v) ? v : []; };
+export const loadWeights = async (d: Deps = defaultDeps()): Promise<Weights> => sanitizeWeights(parse(await d.storage.load(KEYS.weights), null));
 export const loadPlan = async (d: Deps = defaultDeps()): Promise<PlannedNotification[]> => parse<PlannedNotification[]>(await d.storage.load(KEYS.plan), []);
 
 /** How much of each budgeted category has been spent this month. */
@@ -99,6 +103,7 @@ async function cycleOnce(input: CycleInput, d: Deps): Promise<PlannedNotificatio
   const labels: { [id: string]: 'impulse' | 'worth_it' } = {};
   (input.labeledTxnIds || []).forEach(id => { labels[id] = (input.worthItTxnIds || []).includes(id) ? 'worth_it' : 'impulse'; });
   const payday = detectPayday(input.transactions);
+  await learnFromHistory(input.transactions, labels, payday ? payday.day : null, now, d);
   const profile = buildRiskProfile(input.transactions, { now, labels, paydayDay: payday ? payday.day : null });
   syncRiskWindows(profile.windows).catch(() => undefined);
   const limits = parse<{ [c: string]: number }>(await d.storage.load(KEYS.budgets), {});
@@ -121,6 +126,23 @@ async function cycleOnce(input: CycleInput, d: Deps): Promise<PlannedNotificatio
   }
   await d.storage.save(KEYS.plan, JSON.stringify(plan));
   return plan;
+}
+
+/**
+ * Once a week: (1) check which "pause" nudges were followed by a purchase, (2) re-learn how much each risk signal
+ * counts, using the user's own answers. New weights are kept only if they beat the equal weights on unseen days.
+ */
+async function learnFromHistory(transactions: ParsedTransaction[], labels: { [id: string]: 'impulse' | 'worth_it' }, paydayDay: number | null, now: Date, d: Deps): Promise<void> {
+  try {
+    const log = await loadNudgeLog(d);
+    if (log.length) { await d.storage.save(KEYS.nudges, JSON.stringify(resolveNudges(log, transactions, now.getTime()))); }
+    const last = Number(await d.storage.load(KEYS.learned)) || 0;
+    if (now.getTime() - last < 7 * 86400000) { return; }
+    await d.storage.save(KEYS.learned, String(now.getTime()));
+    const samples = buildSamples(transactions, t => (t.id ? labels[t.id] : undefined), { until: now, paydayDay, labels });
+    const report = learnWeights(samples);
+    await d.storage.save(KEYS.weights, JSON.stringify(report.adopted ? report.weights : DEFAULT_WEIGHTS));
+  } catch { /* learning is optional; the equal weights keep working */ }
 }
 
 /** Re-plans with the latest data the app gave us (used right after the user changes a setting). */
@@ -169,6 +191,9 @@ export async function clearNotificationState(d: Deps = defaultDeps()): Promise<v
   try { await d.native?.cancelAll(); } catch { /* nothing scheduled */ }
   await d.storage.save(KEYS.plan, '[]');
   await d.storage.save(KEYS.feedback, '{}');
+  await d.storage.save(KEYS.nudges, '[]');
+  await d.storage.save(KEYS.weights, JSON.stringify(DEFAULT_WEIGHTS));
+  await d.storage.save(KEYS.learned, '0');
 }
 
 /**
@@ -190,8 +215,15 @@ export async function maybeLiveNudge(transactions: ParsedTransaction[], labels: 
   const payday = detectPayday(transactions);
   const profile = buildRiskProfile(transactions, { now, labels, paydayDay: payday ? payday.day : null });
   if (profile.coldStart) { return false; }
-  const r = liveRisk(profile, transactions, now);
+  const r = liveRisk(profile, transactions, now, await loadWeights(d));
   if (r.level !== 'high' || r.reasons.length === 0) { return false; }
   lastLiveNudge = now.getTime();
-  try { return await d.native.showNow('A good moment to pause', `${r.reasons[0]} If another purchase is coming, wait 10 minutes and see if you still want it.`); } catch { return false; }
+  try {
+    const shown = await d.native.showNow('A good moment to pause', `${r.reasons[0]} If another purchase is coming, wait 10 minutes and see if you still want it.`);
+    if (shown) {
+      const rec: NudgeRecord = { id: `live:${now.getTime()}`, at: now.getTime(), kind: 'live', features: r.parts ? { ...r.parts, index: r.index } : undefined };
+      await d.storage.save(KEYS.nudges, JSON.stringify(appendNudge(await loadNudgeLog(d), rec)));
+    }
+    return shown;
+  } catch { return false; }
 }

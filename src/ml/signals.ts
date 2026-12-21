@@ -84,11 +84,11 @@ export function paceMultiplier(transactions: ParsedTransaction[], now: Date): nu
 }
 
 // ── right now ───────────────────────────────────────────────────
-export interface LiveRisk { index: number; level: 'low' | 'elevated' | 'high'; reasons: string[]; windowLabel?: string; }
+export interface LiveRisk { index: number; level: 'low' | 'elevated' | 'high'; reasons: string[]; windowLabel?: string; parts?: { score: number; phase: number; burst: number; pace: number }; }
 const pct = (m: number) => Math.round((m - 1) * 100);
 
 /** How risky is THIS moment for this user, and why. Used right after a purchase arrives. */
-export function liveRisk(profile: RiskProfile, transactions: ParsedTransaction[], now: Date): LiveRisk {
+export function liveRisk(profile: RiskProfile, transactions: ParsedTransaction[], now: Date, weights?: { score: number; phase: number; burst: number; pace: number }): LiveRisk {
   const cell = profile.cells.find(c => c.weekday === now.getDay() && c.block === Math.floor(now.getHours() / 2));
   if (!cell || cell.confidence < 0.25) { return { index: 0, level: 'low', reasons: [] }; }
   const reasons: string[] = [];
@@ -96,11 +96,14 @@ export function liveRisk(profile: RiskProfile, transactions: ParsedTransaction[]
   const justBought = toDebits(transactions).some(t => { const dt = now.getTime() - t.date.getTime(); return dt >= 0 && dt <= 90 * 60000; });
   const burstM = justBought ? burstMultiplier(transactions, now) : 1;
   const paceM = paceMultiplier(transactions, now);
-  const index = clamp(cell.score * phaseM * burstM * paceM, 0, 1.5);
+  // Equal weights (all 1) give the original product. Learned weights (see learn.ts) change how much each signal counts.
+  const index = weights
+    ? clamp(Math.pow(Math.max(cell.score, 0.02), weights.score) * Math.pow(phaseM, weights.phase) * Math.pow(burstM, weights.burst) * Math.pow(paceM, weights.pace), 0, 1.5)
+    : clamp(cell.score * phaseM * burstM * paceM, 0, 1.5);
   if (cell.score >= 0.5) { reasons.push('This is one of your highest-spending hours.'); }
   if (phaseM >= 1.2 && profile.phase) { reasons.push(`You spend about ${pct(phaseM)}% more during ${phaseLabel(phaseOf(now, profile.phase.paydayDay), profile.phase.paydayDay)}.`); }
   if (burstM >= 1.3) { reasons.push('Purchases tend to come in pairs for you.'); }
   if (paceM >= 1.2) { reasons.push(`This month is running ${pct(paceM)}% above your usual pace.`); }
   const win = profile.windows.find(w => w.weekday === now.getDay() && now.getHours() >= w.startHour && now.getHours() < w.endHour);
-  return { index, level: index >= 0.6 ? 'high' : index >= 0.35 ? 'elevated' : 'low', reasons, windowLabel: win?.label };
+  return { index, level: index >= 0.6 ? 'high' : index >= 0.35 ? 'elevated' : 'low', reasons, windowLabel: win?.label, parts: { score: cell.score, phase: phaseM, burst: burstM, pace: paceM } };
 }
