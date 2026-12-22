@@ -13,6 +13,8 @@ import { buildFacts } from '../lib/coachFacts';
 import { answerQuestion } from '../coach';
 import type { CoachContext } from '../coach';
 import RoundButton from '../components/ui/RoundButton';
+import IconBadge from '../components/ui/IconBadge';
+import { GlowName, glowFor } from '../theme/glows';
 import { Typography } from '../theme/typography';
 import { TypeScale } from '../theme/tokens';
 
@@ -35,6 +37,16 @@ const SUGGESTED_QUESTIONS = [
   'How much did I waste on food?',
   'Tell me a finance joke',
 ];
+
+// Each starter question gets its own colour and icon so the list reads at a glance.
+const QUESTION_LOOK: { [q: string]: { glow: GlowName; icon: string } } = {
+  'Roast my spending habits': { glow: 'ember', icon: 'fire' },
+  'Why is my impulse score high?': { glow: 'plum', icon: 'flash-outline' },
+  'Give me a harsh saving tip': { glow: 'sage', icon: 'piggy-bank-outline' },
+  'What is my financial persona?': { glow: 'dusk', icon: 'drama-masks' },
+  'How much did I waste on food?': { glow: 'amber', icon: 'silverware-fork-knife' },
+  'Tell me a finance joke': { glow: 'orchid', icon: 'emoticon-happy-outline' },
+};
 
 // PASTE YOUR GEMINI API KEY HERE
 const API_KEY = 'GEMINI_API_HERE';
@@ -225,7 +237,9 @@ export default function AICoachScreen({ transactions, scores, theme }: Props) {
           <Reveal index={1} style={{ ...styles.questions, backgroundColor: theme.glass }}>
             {SUGGESTED_QUESTIONS.map((q, i) => (
               <Pressable key={q} accessibilityRole="button" accessibilityLabel={q} onPress={() => sendMessage(q)} style={({ pressed }) => [styles.question, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }, { opacity: pressed ? 0.6 : 1 }]}>
-                <Text style={[styles.body, { color: theme.textPrimary }]}>{q}</Text>
+                <IconBadge icon={QUESTION_LOOK[q]?.icon || 'help'} glow={QUESTION_LOOK[q]?.glow || 'slate'} theme={theme} size={32} />
+                <Text style={[styles.body, styles.fill, { color: theme.textPrimary }]}>{q}</Text>
+                <Icon name="chevron-right" size={20} color={theme.textSecondary} />
               </Pressable>
             ))}
           </Reveal>
@@ -239,10 +253,10 @@ export default function AICoachScreen({ transactions, scores, theme }: Props) {
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
             item.role === 'user' ? (
-              <View style={[styles.mine, { backgroundColor: theme.glassStrong }]}><Text style={[styles.body, { color: theme.textPrimary }]}>{item.content}</Text></View>
+              <View style={[styles.mine, { backgroundColor: glowFor('cobalt', theme).edge }]}><Text style={[styles.body, { color: theme.textPrimary }]}>{item.content}</Text></View>
             ) : (
               <Reveal>
-                <View style={[styles.answer, { backgroundColor: theme.glass }]}>
+                <View style={[styles.answer, { backgroundColor: theme.glass, borderColor: glowFor('dusk', theme).edge }]}>
                   <QStatus text="diagnosis" tone="ai" />
                   <Text style={[styles.body, styles.answerText, { color: theme.textPrimary }]}>{item.content}</Text>
                 </View>
@@ -298,10 +312,10 @@ const styles = StyleSheet.create({
   body: { fontSize: TypeScale.body, lineHeight: 24 },
   small: { fontSize: TypeScale.micro, lineHeight: 19 },
   questions: { marginTop: 22, borderRadius: 24, paddingHorizontal: 18 },
-  question: { minHeight: 52, justifyContent: 'center' },
+  question: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14 },
   thread: { paddingBottom: 20 },
   mine: { alignSelf: 'flex-end', maxWidth: '84%', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 11, marginTop: 16, marginBottom: 10 },
-  answer: { borderRadius: 24, padding: 18 },
+  answer: { borderRadius: 24, padding: 18, borderWidth: 1 },
   answerText: { marginTop: 8 },
   inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 27, borderWidth: 1, paddingLeft: 20, paddingRight: 5, minHeight: 54, marginBottom: Platform.OS === 'ios' ? 40 : 104 },
   input: { flex: 1, fontSize: TypeScale.body, maxHeight: 96, paddingVertical: 10, textAlignVertical: 'center', fontFamily: Typography.fontFamilyRegular },

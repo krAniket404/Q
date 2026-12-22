@@ -1,7 +1,7 @@
 import { Theme } from './themes';
 
 export interface Glow { edge: string; core: string }
-export type GlowName = 'sage' | 'orchid' | 'cobalt' | 'ember' | 'plum' | 'amber' | 'slate' | 'dusk';
+export type GlowName = 'sage' | 'orchid' | 'cobalt' | 'ember' | 'plum' | 'amber' | 'slate' | 'dusk' | 'teal';
 
 // Saturated rim, dark pool inside. Every edge keeps white text at 4.5:1 or better (checked in Glow.test.tsx).
 const GLOWS: Record<GlowName, Glow> = {
@@ -13,6 +13,7 @@ const GLOWS: Record<GlowName, Glow> = {
   amber: { edge: '#866026', core: '#2B1604' },
   slate: { edge: '#4C6079', core: '#05070E' },
   dusk: { edge: '#8A5B67', core: '#2E1A2B' },
+  teal: { edge: '#2F6E6A', core: '#021212' },
 };
 const GREY: Glow = { edge: '#55585A', core: '#070708' };
 
