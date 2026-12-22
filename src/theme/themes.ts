@@ -1,4 +1,5 @@
 import { Palette } from './tokens';
+import type { Glow, GlowName } from './glows';
 
 export interface Theme {
   id: string;
@@ -19,6 +20,10 @@ export interface Theme {
   purple: string;
   on: string;      // gauges and switches
   shadow: string;
+  /** Optional card colours for this theme. Without them the default glows are used. */
+  glows?: Record<Exclude<GlowName, 'dusk'>, Glow>;
+  /** Brighter versions of those colours, for bars and dots on a dark panel. */
+  tints?: Record<Exclude<GlowName, 'dusk'>, string>;
 }
 
 export const THEMES: { [key: string]: Theme } = {
@@ -122,6 +127,102 @@ export const THEMES: { [key: string]: Theme } = {
     purple: '#C084FC',
     on: '#8B5CF6',
     shadow: '#000000',
+  },
+  // Haldi: turmeric gold on a warm black room. Card colours are remapped too, so every metric keeps its own colour.
+  haldi: {
+    id: 'haldi',
+    name: 'Haldi',
+    bg: '#0C0903',
+    accent: '#F5B72A',
+    secondary: '#D2C29A',
+    textPrimary: '#FFF6DF',
+    textSecondary: '#D2C29A',
+    glass: '#18130A',
+    glassStrong: '#2D2412',
+    glassHighlight: '#463A1E',
+    border: 'rgba(255,246,223,0.10)',
+    borderStrong: 'rgba(255,246,223,0.16)',
+    success: '#C4D98F',
+    warning: '#F5B72A',
+    danger: '#FF9480',
+    purple: '#E0A9D2',
+    on: '#F5B72A',
+    shadow: '#000000',
+    glows: {
+      sage: { edge: '#5D782D', core: '#151E05' },
+      orchid: { edge: '#C63963', core: '#1E050D' },
+      cobalt: { edge: '#2D7887', core: '#051A1E' },
+      ember: { edge: '#C83E29', core: '#1E0905' },
+      plum: { edge: '#A64BA6', core: '#1D071D' },
+      amber: { edge: '#8E6812', core: '#1E1705' },
+      slate: { edge: '#776E61', core: '#18130C' },
+      teal: { edge: '#327B60', core: '#061E15' },
+    },
+    tints: { sage: '#CBE3A0', orchid: '#EA9AB2', cobalt: '#9DDAE7', ember: '#F0A093', plum: '#DFA4DF', amber: '#F8D78C', slate: '#CEC4B6', teal: '#A2E2CA' },
+  },
+  // Rani: rani pink and festival jewel tones on a deep maroon-black room. Card colours are remapped too, so every metric keeps its own colour.
+  rani: {
+    id: 'rani',
+    name: 'Rani',
+    bg: '#0F060B',
+    accent: '#FF4F9A',
+    secondary: '#D3B3C2',
+    textPrimary: '#FFF0F5',
+    textSecondary: '#D3B3C2',
+    glass: '#1A0E15',
+    glassStrong: '#321726',
+    glassHighlight: '#4D263A',
+    border: 'rgba(255,240,245,0.10)',
+    borderStrong: 'rgba(255,240,245,0.16)',
+    success: '#BFD89B',
+    warning: '#F2B547',
+    danger: '#FF9480',
+    purple: '#D6A6EA',
+    on: '#FF4F9A',
+    shadow: '#000000',
+    glows: {
+      sage: { edge: '#497831', core: '#0E1E06' },
+      orchid: { edge: '#C62F75', core: '#1E0511' },
+      cobalt: { edge: '#6B5DC9', core: '#09051E' },
+      ember: { edge: '#CA3727', core: '#1E0805' },
+      plum: { edge: '#9B4BB6', core: '#18061E' },
+      amber: { edge: '#906417', core: '#1E1505' },
+      slate: { edge: '#826672', core: '#180B11' },
+      teal: { edge: '#2E7779', core: '#051E1E' },
+    },
+    tints: { sage: '#B7E2A2', orchid: '#EE96BF', cobalt: '#A79DE7', ember: '#F29C92', plum: '#D2A2E2', amber: '#F4CF90', slate: '#CFB4C0', teal: '#A0E1E3' },
+  },
+  // Mor: peacock teal and gold. Card colours are remapped too, so every metric keeps its own colour.
+  mor: {
+    id: 'mor',
+    name: 'Mor',
+    bg: '#04100F',
+    accent: '#E6B94A',
+    secondary: '#A9CFC8',
+    textPrimary: '#EEFAF7',
+    textSecondary: '#A9CFC8',
+    glass: '#0B1B1A',
+    glassStrong: '#14302D',
+    glassHighlight: '#1F4743',
+    border: 'rgba(238,250,247,0.10)',
+    borderStrong: 'rgba(238,250,247,0.16)',
+    success: '#9FE0C8',
+    warning: '#E6B94A',
+    danger: '#FF9480',
+    purple: '#C9A8E6',
+    on: '#2EC4B0',
+    shadow: '#000000',
+    glows: {
+      sage: { edge: '#337D52', core: '#061E10' },
+      orchid: { edge: '#BD4275', core: '#1E0510' },
+      cobalt: { edge: '#346FC3', core: '#05101E' },
+      ember: { edge: '#C14633', core: '#1E0905' },
+      plum: { edge: '#885AB5', core: '#12071D' },
+      amber: { edge: '#8D6A1B', core: '#1E1705' },
+      slate: { edge: '#5D7377', core: '#0B1618' },
+      teal: { edge: '#217C76', core: '#051E1D' },
+    },
+    tints: { sage: '#A2E2BC', orchid: '#E59EBC', cobalt: '#98BBEB', ember: '#EBA398', plum: '#C2A4DF', amber: '#F2D592', slate: '#B4CBCF', teal: '#98EBE6' },
   },
   none: {
     id: 'none',

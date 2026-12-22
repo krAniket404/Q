@@ -28,5 +28,5 @@ export function categoryLook(category: string | undefined, theme: Theme): Catego
   const c = category ? COLORS[category] : undefined;
   if (!c) { return OTHER; }
   if (theme.id === 'none') { return { ...OTHER, icon: c.icon }; }
-  return { edge: glowFor(c.glow, theme).edge, tint: c.tint, icon: c.icon };
+  return { edge: glowFor(c.glow, theme).edge, tint: (c.glow !== 'dusk' && theme.tints?.[c.glow]) || c.tint, icon: c.icon };
 }

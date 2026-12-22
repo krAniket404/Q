@@ -17,8 +17,8 @@ const GLOWS: Record<GlowName, Glow> = {
 };
 const GREY: Glow = { edge: '#55585A', core: '#070708' };
 
-/** Colour is identity here, not status: each metric keeps its glow on every screen. The monochrome theme stays grey. */
-export const glowFor = (name: GlowName, theme: Theme): Glow => (theme.id === 'none' ? GREY : GLOWS[name]);
+/** Colour is identity here (a theme may bring its own set; the dusk blend stays shared), not status: each metric keeps its glow on every screen. The monochrome theme stays grey. */
+export const glowFor = (name: GlowName, theme: Theme): Glow => (theme.id === 'none' ? GREY : (name !== 'dusk' && theme.glows?.[name]) || GLOWS[name]);
 export const GLOW_NAMES = Object.keys(GLOWS) as GlowName[];
 
 /** The dark pool. `at` moves it, for example behind a chart. Several soft stops: two alone look like a spotlight. */

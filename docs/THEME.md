@@ -13,6 +13,10 @@ A near-black room, one lit metal coin, and a few cards that glow at the rim with
 - Home tiles show one number each and open a sheet with the rest. Add detail to the sheet, not the tile.
 - Sentence case, never all caps. Text people need to read is 13px or larger.
 
+## Colour themes
+
+Theme `q` is the default. Haldi (turmeric), Rani (magenta) and Mor (peacock) are optional (More, then Theme): each has its own room colour, cream type, accent and a full set of card colours (`glows`, `tints` in `themes.ts`), so each metric and category keeps its own colour. A theme without `glows` uses the default cards. Any new set must keep its type at 4.5:1 on every rim; `__tests__/Palettes.test.ts` checks that. The lit coin and light beams are shown only on `q`, as for the other themes.
+
 ## Files
 
 - `src/theme/glows.ts`: the glows. `tokens.ts`, `themes.ts`, `typography.ts`: colours, sizes, fonts. Theme `q` is the default; the other themes keep their own background and accent, and the monochrome one gets grey glows.
