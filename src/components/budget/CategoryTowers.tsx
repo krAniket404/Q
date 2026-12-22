@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from '../ui/Text';
 import { Theme } from '../../theme/themes';
 import { DIM, TypeScale } from '../../theme/tokens';
+import { categoryLook } from '../../theme/categoryColors';
 
 const PLOT = 120;
 export const compact = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1).replace('.0', '')}k` : `${Math.round(v)}`);
@@ -19,7 +20,7 @@ function Tower({ cat, value, limit, scale, theme, onPress }: { cat: string; valu
       onPress={onPress} style={({ pressed }) => [styles.col, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={styles.plot}>
         {limit > 0 ? <View style={[styles.bar, styles.track, { height: Math.max(10, (limit / scale) * PLOT) }]} /> : null}
-        <View style={[styles.bar, { height: Math.max(10, (value / scale) * PLOT), backgroundColor: over ? theme.accent : theme.textPrimary }]} />
+        <View style={[styles.bar, { height: Math.max(10, (value / scale) * PLOT), backgroundColor: over ? theme.accent : categoryLook(cat, theme).tint }]} />
       </View>
       <Text style={[styles.value, { color: theme.textPrimary }]}>₹{compact(value)}</Text>
       <Text style={[styles.name, { color: theme.textPrimary }]} numberOfLines={1}>{short(cat)}</Text>
@@ -27,7 +28,7 @@ function Tower({ cat, value, limit, scale, theme, onPress }: { cat: string; valu
   );
 }
 
-/** Spending by category as capsules. The faint capsule is your limit, the bright one what you spent; red is over. Tap one for its transactions. */
+/** Spending by category as capsules. The faint capsule is your limit, the bright one what you spent, in the category's colour; red is over. Tap one for its transactions. */
 export default function CategoryTowers({ categories, spent, budgets, theme, onSelect }: Props) {
   const active = categories.filter(c => (spent[c] || 0) > 0);
   if (active.length === 0) {

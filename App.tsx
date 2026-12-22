@@ -13,6 +13,7 @@ import HomeHeader from './src/components/home/HomeHeader';
 import SmartTrackingBanner from './src/components/home/SmartTrackingBanner';
 import QNoticed from './src/components/home/QNoticed';
 import PersonaCard from './src/components/home/PersonaCard';
+import { forecastMonth } from './src/lib/forecast';
 import WeekCard from './src/components/home/WeekCard';
 import MonthMapCard from './src/components/home/MonthMapCard';
 import HomeTiles, { TileData } from './src/components/home/HomeTiles';
@@ -318,35 +319,12 @@ export default function App() {
     return debitTxns.length > 0 ? debitTxns.reduce((sum, t) => sum + t.amount, 0) / debitTxns.length : 0;
   }, [transactions]);
 
+  const monthForecast = useMemo(() => forecastMonth(Array.isArray(transactions) ? transactions : []), [transactions]);
   const monthlyForecast = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0) return { projectedSpend: 0, overspendRisk: 0, riskLevel: 'Low', riskColor: C.success };
     const now = new Date();
-    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const dayOfMonth = now.getDate();
-
-    // Current Month Data
-    const monthTxns = transactions.filter(t => t.type === 'debit' && t.date.getMonth() === now.getMonth() && t.date.getFullYear() === now.getFullYear());
-    const spentSoFar = monthTxns.reduce((a, b) => a + b.amount, 0);
+    const { projected: projectedSpend } = monthForecast;
     const monthlyIncome = transactions.filter(t => t.type === 'credit' && t.date.getMonth() === now.getMonth() && t.date.getFullYear() === now.getFullYear()).reduce((a, b) => a + b.amount, 0);
-
-    // Linear Projection for Current Month
-    const avgDailySpend = dayOfMonth > 0 ? spentSoFar / dayOfMonth : 0;
-    const currentProjected = avgDailySpend * daysInMonth;
-
-    // Last Month Data for "Warm Start" during first week
-    const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const lastMonth = lastMonthDate.getMonth();
-    const lastMonthYear = lastMonthDate.getFullYear();
-    const lastMonthTxns = transactions.filter(t => t.type === 'debit' && t.date.getMonth() === lastMonth && t.date.getFullYear() === lastMonthYear);
-    const lastMonthSpend = lastMonthTxns.reduce((a, b) => a + b.amount, 0);
-
-    // Blending Logic (Day 1-7)
-    let projectedSpend = currentProjected;
-    if (dayOfMonth <= 7 && lastMonthSpend > 0) {
-        // Transition from last month's actual to current month's projected pace
-        const weight = dayOfMonth / 7;
-        projectedSpend = (currentProjected * weight) + (lastMonthSpend * (1 - weight));
-    }
 
     const riskRatio = monthlyIncome > 0 ? (projectedSpend / monthlyIncome) : 0;
     const overspendRisk = Math.max(0, Math.min(100, Math.round(riskRatio * 100)));
@@ -355,7 +333,7 @@ export default function App() {
     if (overspendRisk > 85) { riskLevel = 'High'; riskColor = C.danger; }
     else if (overspendRisk > 65) { riskLevel = 'Moderate'; riskColor = C.warning; }
     return { projectedSpend: Math.round(projectedSpend), overspendRisk, riskLevel, riskColor };
-  }, [transactions]);
+  }, [transactions, monthForecast]);
 
   const wowInsights = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0) return null;
@@ -1464,7 +1442,7 @@ export default function App() {
   const details: Record<string, () => React.ReactNode> = {
     wellness: () => <WellnessCard scores={scores} theme={theme} />,
     subs: () => <SubscriptionsDetail items={recurringCharges.knownSubscriptions} total={recurringCharges.totalSubsCost} theme={theme} />,
-    forecast: () => <ForecastDetail projected={monthlyForecast.projectedSpend} risk={monthlyForecast.overspendRisk} level={monthlyForecast.riskLevel} color={monthlyForecast.riskColor} theme={theme} />,
+    forecast: () => <ForecastDetail forecast={monthForecast} risk={monthlyForecast.overspendRisk} level={monthlyForecast.riskLevel} color={monthlyForecast.riskColor} theme={theme} />,
     goals: () => <GoalsDetail goals={goals} onNew={leaveTileFor(() => setShowAddGoalModal(true))} onDeposit={id => leaveTileFor(() => setDepositGoalId(id))()} theme={theme} />,
     streaks: () => <StreaksDetail active={activeStreaks} days={streakData} onManage={leaveTileFor(() => setShowStreakModal(true))} theme={theme} />,
     vault: () => <WaitDetail items={pendingPurchases} onAdd={leaveTileFor(() => setShowPauseModal(true))} onResolve={resolvePurchase} theme={theme} />,

@@ -5,6 +5,8 @@ A near-black room, one lit metal coin, and a few cards that glow at the rim with
 ## Rules
 
 - **Colour is identity, not status.** Each metric keeps one glow everywhere: wellness sage, subscriptions orchid, forecast and budget cobalt, savings and "where it went" ember, streaks amber, 24-hour rule plum, repeat payments slate, persona and "noticed" dusk. Problems are stated in words.
+- **Categories have colours too.** Each spending category keeps one colour and icon everywhere (`src/theme/categoryColors.ts`): Dining amber, Groceries sage, Shopping orchid, Travel cobalt, Entertainment plum, Bills slate, Health teal, Personal care dusk, Other grey. The rim colour sits behind a white icon in an `IconBadge`; the brighter tint colours bars, dots and the Spend mix. No tint is red, so red-orange still means over the limit.
+- List rows can carry an `IconBadge` in a glow colour (Coach questions, Settings rows). It labels the row; it never signals a problem.
 - Glow cards are for numbers and charts. Lists, forms and settings use flat `theme.glass` panels.
 - On a glow card all text is `textPrimary`. Grey and coloured text are too faint on the rim.
 - The hot colour (`theme.accent`) marks the bar or dot to look at: the peak day, an impulse, over the limit. Say nearby what it means.
@@ -18,6 +20,7 @@ A near-black room, one lit metal coin, and a few cards that glow at the rim with
 - `src/components/Coin.tsx`: the coin, the light beams behind it and the floating tag. `QCore` is the coin as a status mark.
 - `src/components/home/InsightCards.tsx`: the swipeable "What Q sees" cards, one figure each.
 - `src/lib/spindles.ts`: the mirrored bars of the 30-day chart.
+- `src/components/home/ForecastChart.tsx`: the animated month forecast, drawn with plain Views. `src/lib/forecast.ts` works out the figures for both Home and Coach.
 - `src/lib/homeCards.ts`: what Home can show, the order and the default set. People still on an old default move to the new one once; any other selection is kept.
 
 Glows use `experimental_backgroundImage`, which is built into React Native. It is marked experimental, so keep it inside `glows.ts` and `Coin.tsx` (the tab bar fade is the one other use).

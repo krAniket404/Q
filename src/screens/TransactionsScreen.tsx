@@ -1,6 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { onTabBarScroll } from '../components/FloatingTabBar';
 import RhythmDial from '../components/spend/RhythmDial';
+import CategoryMix from '../components/spend/CategoryMix';
+import IconBadge from '../components/ui/IconBadge';
+import { categoryLook } from '../theme/categoryColors';
 import { CATEGORIES } from '../lib/categorizer';
 import { groupByDay } from '../lib/groupByDay';
 import { lastMonthDebits } from '../lib/rhythm';
@@ -81,13 +84,16 @@ export default function TransactionsScreen({
               <Card title="Your money has a rhythm." theme={theme}><Text style={[styles.small, { color: theme.textSecondary }]}>Q shows it here after five purchases in 30 days.</Text></Card>
             )) : (
               <>
+                <CategoryMix transactions={transactions} theme={theme} onSelect={setActiveFilter} />
                 <Field theme={theme} placeholder="Search merchants" value={searchQuery} onChangeText={setSearchQuery} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
                   {categories.map(cat => {
                     const on = activeFilter === cat;
+                    const look = cat === 'All' ? null : categoryLook(cat, theme);
                     return (
                       <Pressable key={cat} accessibilityRole="radio" accessibilityLabel={`Show ${cat}`} accessibilityState={{ selected: on }} onPress={() => setActiveFilter(cat)} hitSlop={4}
-                        style={[styles.chip, { borderColor: on ? theme.borderStrong : theme.border }, on && { backgroundColor: theme.glassHighlight }]}>
+                        style={[styles.chip, { borderColor: on ? (look ? look.edge : theme.borderStrong) : theme.border }, on && { backgroundColor: look ? look.edge : theme.glassHighlight }]}>
+                        {look && !on ? <View style={[styles.chipDot, { backgroundColor: look.tint }]} /> : null}
                         <Text style={[styles.small, { color: on ? theme.textPrimary : theme.textSecondary }]}>{cat}</Text>
                       </Pressable>
                     );
@@ -117,9 +123,11 @@ export default function TransactionsScreen({
             labeledTxnIds.includes(item.id!) ? (worthItTxnIds.includes(item.id!) ? 'Worth it' : 'Impulse') : null,
             (emergencyTxnIds || []).includes(item.id!) ? 'Emergency' : null,
           ].filter(Boolean).join(' · ');
+          const look = categoryLook(category, theme);
           return (
             <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${name}`} onPress={() => setActiveMenuTxn(item)}
               style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.glassStrong : theme.glass }, index === 0 ? styles.first : { borderTopWidth: 1, borderTopColor: theme.border }, index === section.data.length - 1 && styles.last]}>
+              <IconBadge icon={look.icon} color={look.edge} theme={theme} />
               <View style={styles.fill}>
                 <Text style={[styles.body, { color: theme.textPrimary }]} numberOfLines={1}>{name}</Text>
                 <Text style={[styles.small, { color: theme.textSecondary }]} numberOfLines={1}>{category} · {fmtTime(item.date)}{tags ? ` · ${tags}` : ''}</Text>
@@ -132,7 +140,18 @@ export default function TransactionsScreen({
 
       <Sheet visible={editingTxn !== null} onClose={() => setEditingTxn(null)} title="Category" sub={editingTxn?.merchant || editingTxn?.bank} theme={theme}>
         <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-          {CATEGORIES.map(cat => option(editingTxn?.category === cat ? 'check' : 'circle-small', cat, () => { if (editingTxn) { onSetCategory(editingTxn.id!, cat); } setEditingTxn(null); }))}
+          {CATEGORIES.map(cat => {
+            const look = categoryLook(cat, theme);
+            const on = editingTxn?.category === cat;
+            return (
+              <Pressable key={cat} accessibilityRole="radio" accessibilityLabel={cat} accessibilityState={{ selected: on }} onPress={() => { if (editingTxn) { onSetCategory(editingTxn.id!, cat); } setEditingTxn(null); }}
+                style={({ pressed }) => [styles.option, { borderBottomColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
+                <IconBadge icon={look.icon} color={look.edge} theme={theme} size={32} />
+                <Text style={[styles.body, styles.fill, { color: theme.textPrimary }]}>{cat}</Text>
+                {on ? <Icon name="check" size={20} color={theme.textPrimary} /> : null}
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </Sheet>
 
@@ -161,7 +180,8 @@ const styles = StyleSheet.create({
   list: { flexGrow: 0 },
   chips: { flexGrow: 0, marginHorizontal: -17, marginTop: 2 },
   chipRow: { paddingHorizontal: 17, gap: 8 },
-  chip: { height: 40, borderRadius: 20, borderWidth: 1, paddingHorizontal: 16, justifyContent: 'center' },
+  chip: { height: 40, borderRadius: 20, borderWidth: 1, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chipDot: { width: 8, height: 8, borderRadius: 4 },
   empty: { marginTop: 24 },
   grow: { flex: 1 },
   day: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 22, paddingBottom: 8, paddingHorizontal: 18 },
