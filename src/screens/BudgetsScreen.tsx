@@ -10,6 +10,8 @@ import CategoryTowers from '../components/budget/CategoryTowers';
 import Reveal from '../components/Reveal';
 import Card from '../components/ui/Card';
 import ShareBar from '../components/ui/ShareBar';
+import IconBadge from '../components/ui/IconBadge';
+import { categoryLook } from '../theme/categoryColors';
 import Sheet from '../components/ui/Sheet';
 import Text from '../components/ui/Text';
 import { TypeScale } from '../theme/tokens';
@@ -122,7 +124,7 @@ export default function BudgetsScreen({ transactions, theme }: Props) {
         </Reveal>
 
         <Reveal index={1}>
-          <Card title="Where it went" sub="The faint bar is your limit. A highlighted bar is over it." glow="ember" at="50% 58%" size="62% 64%" theme={theme}>
+          <Card title="Where it went" sub="The faint bar is your limit. A red bar is over it." glow="ember" at="50% 58%" size="62% 64%" theme={theme}>
             <CategoryTowers categories={sortedCategories} spent={spent} budgets={budgets} theme={theme} onSelect={setViewingCategory} />
           </Card>
         </Reveal>
@@ -174,12 +176,14 @@ function LimitRow({ category, spent, budget, breachDate, onChange, onOpen, first
   const share = spent / (budget || 1);
   const over = spent > 0 && share >= 1;
   const color = over ? theme.danger : share >= 0.9 ? theme.warning : undefined;
+  const look = categoryLook(category, theme);
   const note = over ? `₹${Math.round(spent - budget).toLocaleString('en-IN')} over` : breachDate ? `likely over by ${breachDate}` : `${Math.round(Math.min(share, 1) * 100)}%`;
   return (
     <View style={[styles.limit, !first && { borderTopWidth: 1, borderTopColor: theme.border }]}>
       <View style={styles.row}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${category} transactions`} onPress={onOpen} style={styles.name}>
-          <Text numberOfLines={1} style={[styles.body, { color: theme.textPrimary }]}>{category}</Text>
+          <IconBadge icon={look.icon} color={look.edge} theme={theme} size={32} />
+          <Text numberOfLines={1} style={[styles.body, styles.grow, { color: theme.textPrimary }]}>{category}</Text>
         </Pressable>
         <Text style={[styles.body, styles.sign, { color: theme.textSecondary }]}>₹</Text>
         <TextInput
@@ -193,7 +197,7 @@ function LimitRow({ category, spent, budget, breachDate, onChange, onOpen, first
           onBlur={() => setFocused(false)}
         />
       </View>
-      {spent > 0 ? <ShareBar share={share} color={over ? theme.accent : undefined} theme={theme} /> : null}
+      {spent > 0 ? <ShareBar share={share} color={over ? theme.accent : look.tint} theme={theme} /> : null}
       {spent > 0 ? (
         <View style={[styles.row, styles.foot]}>
           <Text style={[styles.small, styles.grow, { color: theme.textSecondary }]}>₹{Math.round(spent).toLocaleString('en-IN')} spent</Text>
@@ -216,7 +220,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
   foot: { justifyContent: 'space-between', marginTop: 8, marginBottom: 8 },
-  name: { flex: 1, minHeight: 48, justifyContent: 'center', paddingRight: 12 },
+  name: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 12 },
   sign: { marginRight: 6 },
   input: { width: 84, height: 40, borderRadius: 20, paddingVertical: 0, paddingHorizontal: 12, fontSize: TypeScale.label, textAlign: 'center', borderWidth: 1, fontFamily: Typography.fontFamilyRegular },
 });

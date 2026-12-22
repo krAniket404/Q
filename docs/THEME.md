@@ -5,6 +5,8 @@ A near-black room, one lit metal coin, and a few cards that glow at the rim with
 ## Rules
 
 - **Colour is identity, not status.** Each metric keeps one glow everywhere: wellness sage, subscriptions orchid, forecast and budget cobalt, savings and "where it went" ember, streaks amber, 24-hour rule plum, repeat payments slate, persona and "noticed" dusk. Problems are stated in words.
+- **Categories have colours too.** Each spending category keeps one colour and icon everywhere (`src/theme/categoryColors.ts`): Dining amber, Groceries sage, Shopping orchid, Travel cobalt, Entertainment plum, Bills slate, Health teal, Personal care dusk, Other grey. The rim colour sits behind a white icon in an `IconBadge`; the brighter tint colours bars, dots and the Spend mix. No tint is red, so red-orange still means over the limit.
+- List rows can carry an `IconBadge` in a glow colour (Coach questions, Settings rows). It labels the row; it never signals a problem.
 - Glow cards are for numbers and charts. Lists, forms and settings use flat `theme.glass` panels.
 - On a glow card all text is `textPrimary`. Grey and coloured text are too faint on the rim.
 - The hot colour (`theme.accent`) marks the bar or dot to look at: the peak day, an impulse, over the limit. Say nearby what it means.

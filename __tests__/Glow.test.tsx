@@ -61,3 +61,16 @@ test('the 30-day chart reads the day you tap', async () => {
   await ReactTestRenderer.act(() => r.root.findAll(n => n.props.accessibilityRole === 'adjustable' && typeof n.props.onPress === 'function')[0].props.onPress({ nativeEvent: { locationX: 299 } }));
   expect(allText(r)).toContain('₹900, ₹400 after 9 PM · impulse');
 });
+
+test('every category has its own colour, white stays readable on its badge, and none is the hot colour', () => {
+  const { categoryLook } = require('../src/theme/categoryColors');
+  const { CATEGORIES } = require('../src/lib/categorizer');
+  const looks = CATEGORIES.filter((c: string) => c !== 'Other').map((c: string) => categoryLook(c, THEMES.q));
+  expect(new Set(looks.map((l: any) => l.tint)).size).toBe(looks.length);
+  CATEGORIES.forEach((c: string) => {
+    const l = categoryLook(c, THEMES.q);
+    expect([c, onWhite(l.edge) >= 4.5]).toEqual([c, true]);
+    expect(l.tint).not.toBe(THEMES.q.accent);
+  });
+  expect(categoryLook('Shopping', THEMES.none).tint).toBe(categoryLook('Other', THEMES.q).tint);   // monochrome stays grey
+});
