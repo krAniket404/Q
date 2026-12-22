@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import ForecastChart from './ForecastChart';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
 import Money from '../ui/Money';
 import RoundButton from '../ui/RoundButton';
 import ShareBar from '../ui/ShareBar';
 import Text from '../ui/Text';
+import { MonthForecast } from '../../lib/forecast';
 import { Theme } from '../../theme/themes';
 import { TypeScale } from '../../theme/tokens';
 
@@ -117,16 +119,16 @@ export function RepeatsDetail({ items, total, theme }: Base & { items: any[]; to
   );
 }
 
-export function ForecastDetail({ projected, risk, level, color, theme }: Base & { projected: number; risk: number; level: string; color: string }) {
+export function ForecastDetail({ forecast, risk, level, color, theme }: Base & { forecast: MonthForecast; risk: number; level: string; color: string }) {
+  if (forecast.spent === 0 && forecast.last.length === 0) { return <Empty theme={theme}>No spending yet this month.</Empty>; }
   return (
     <View>
-      <Money size={40} theme={theme}>{projected.toLocaleString('en-IN')}</Money>
-      <Text style={[styles.small, styles.gapBelow, { color: theme.textSecondary }]}>likely by month end</Text>
-      <ShareBar share={risk / 100} color={color} theme={theme} />
-      <View style={styles.between}>
+      <ForecastChart forecast={forecast} theme={theme} />
+      <View style={[styles.between, styles.gapBelow]}>
         <Text style={[styles.small, { color: theme.textSecondary }]}>Overspend risk</Text>
         <Text style={[styles.small, { color }]}>{level} · {risk}%</Text>
       </View>
+      <ShareBar share={risk / 100} color={color} theme={theme} />
     </View>
   );
 }

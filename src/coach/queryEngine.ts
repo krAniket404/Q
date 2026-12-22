@@ -1,3 +1,4 @@
+import { forecastMonth } from '../lib/forecast';
 import { ParsedTransaction } from '../lib/smsParser';
 import { buildRiskProfile } from '../ml/riskProfile';
 import { categoryMatches } from './entities';
@@ -114,13 +115,9 @@ const compare_periods: Handler = ({ debits, s, now }) => {
 };
 
 const month_forecast: Handler = ({ debits, data, now }) => {
-  const r = namedRange('this_month', now), spent = sum(filt(debits, {}, r)), elapsed = daysIn(r);
-  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left = dim - now.getDate();
+  const { spent, today: elapsed, daysInMonth, projected: mid, low, high } = forecastMonth(debits, now);
+  const left = daysInMonth - elapsed, mtd = spent / elapsed;
   if (elapsed < 3 || spent === 0) { return needs('month_forecast', "It's too early in the month for a sensible forecast. Ask me again in a few days."); }
-  const mtd = spent / elapsed;
-  const recentTx = debits.filter(t => t.date.getTime() >= addDays(sod(now), -13).getTime());
-  const recent = recentTx.length ? sum(recentTx) / Math.min(14, Math.max(elapsed, 14)) : mtd;
-  const low = spent + Math.min(mtd, recent) * left, high = spent + Math.max(mtd, recent) * left, mid = (low + high) / 2;
   const lines = [`You've spent ${inr(spent)} in ${plural(elapsed, 'day')}, about ${inr(mtd)} a day, with ${plural(left, 'day')} to go.`];
   const nums = [Math.round(mid), Math.round(low), Math.round(high), Math.round(spent), Math.round(mtd), left];
   const budget = data.budgets ? Object.values(data.budgets).reduce((s, v) => s + (v || 0), 0) : 0;

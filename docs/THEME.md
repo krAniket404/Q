@@ -20,6 +20,7 @@ A near-black room, one lit metal coin, and a few cards that glow at the rim with
 - `src/components/Coin.tsx`: the coin, the light beams behind it and the floating tag. `QCore` is the coin as a status mark.
 - `src/components/home/InsightCards.tsx`: the swipeable "What Q sees" cards, one figure each.
 - `src/lib/spindles.ts`: the mirrored bars of the 30-day chart.
+- `src/components/home/ForecastChart.tsx`: the animated month forecast, drawn with plain Views. `src/lib/forecast.ts` works out the figures for both Home and Coach.
 - `src/lib/homeCards.ts`: what Home can show, the order and the default set. People still on an old default move to the new one once; any other selection is kept.
 
 Glows use `experimental_backgroundImage`, which is built into React Native. It is marked experimental, so keep it inside `glows.ts` and `Coin.tsx` (the tab bar fade is the one other use).
