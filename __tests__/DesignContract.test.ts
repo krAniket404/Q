@@ -7,7 +7,7 @@ const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: tru
   return e.isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(e.name) ? [p] : [];
 });
 const files = [path.join(ROOT, 'App.tsx'), ...walk(path.join(ROOT, 'src'))].filter(f => !/SvgAreaChart|WebViewChart/.test(f));
-const rel = (f: string) => path.relative(ROOT, f);
+const rel = (f: string) => path.relative(ROOT, f).split(path.sep).join('/');   // forward slashes on every system, Windows included
 const code = (f: string) => fs.readFileSync(f, 'utf8').split('\n').filter(l => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*'));
 
 // Files allowed to hold their own timing, and why.

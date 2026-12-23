@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, NativeModules, ScrollView } from 'react-native';
+import { View, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, NativeModules, ScrollView } from 'react-native';
 import { ParsedTransaction } from '../lib/smsParser';
 import { Theme } from '../theme/themes';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -212,7 +212,8 @@ export default function AICoachScreen({ transactions, scores, theme }: Props) {
     if (flatListRef.current) setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
   }, [messages, isLoading]);
 
-  if (isFetchingData) return <View style={styles.loading}><ActivityIndicator color={theme.textSecondary} /></View>;
+  // Saved chats load from the phone in a few milliseconds. A blank beats a spinner that flashes and goes.
+  if (isFetchingData) return <View style={styles.loading} />;
 
   const iconButton = (icon: string, label: string, onPress: () => void) => <RoundButton icon={icon} label={label} onPress={onPress} theme={theme} size={44} />;
 

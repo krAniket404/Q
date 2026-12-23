@@ -48,3 +48,9 @@ More rules will be added here as they arrive. Add each one in the founder's own 
 - **One cover-the-screen layer.** `Panel` draws every sheet, full screen and fade (Sheet, Settings sub-screens, Consent policy, app picker, monthly wrap) on the one curve and length, with an exit as smooth as the entrance. Native modal animations are not used anywhere; a test fails if `<Modal` or `animationType` appears outside `Panel`.
 - **The wait is one light.** The loading screen is the orb on the app's own background, with no words to appear and vanish.
 - **The morning briefing sheet** reserves its height while loading, so it does not resize when the text arrives.
+
+## Round 4 decisions (Spend, Budget, Coach)
+
+- **Work out, then draw.** Budget's "spent so far" is computed while drawing (not in an effect after it), so the first frame already has the right bars.
+- **Wait for saved data rather than show defaults.** Budget draws nothing until its saved limits arrive (a few milliseconds) instead of drawing default limits that then change. Coach draws a blank, not a spinner, while its saved chats load.
+- **Follow-up sheets wait one beat.** Choosing "Change category" from a transaction's menu opens the next sheet after `Motion.duration`, so one sheet leaves before the next arrives.

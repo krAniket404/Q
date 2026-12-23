@@ -1,3 +1,4 @@
+import { Motion } from '../theme/motion';
 import React, { useState, useMemo } from 'react';
 import { onTabBarScroll } from '../components/FloatingTabBar';
 import RhythmDial from '../components/spend/RhythmDial';
@@ -156,7 +157,7 @@ export default function TransactionsScreen({
       </Sheet>
 
       <Sheet visible={activeMenuTxn !== null} onClose={() => setActiveMenuTxn(null)} title={activeMenuTxn?.merchant || activeMenuTxn?.bank || ''} sub={`₹${Math.round(activeMenuTxn?.amount || 0).toLocaleString('en-IN')}`} theme={theme}>
-        {option('tag-outline', 'Change category', closeMenuThen(t => { setTimeout(() => setEditingTxn(t), 300); }))}
+        {option('tag-outline', 'Change category', closeMenuThen(t => { setTimeout(() => setEditingTxn(t), Motion.duration); }))}
         {activeMenuTxn?.type === 'debit' ? option('alert-circle-outline', emergencyTxnIds.includes(activeMenuTxn.id!) ? 'Not an emergency' : 'Mark as emergency', closeMenuThen(t => handleToggleEmergency(t.id!))) : null}
         {mode === 'liberal' && activeMenuTxn?.type === 'debit' ? (
           <>

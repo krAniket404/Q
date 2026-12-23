@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { onTabBarScroll } from '../components/FloatingTabBar';
 import { View, TextInput, StyleSheet, ScrollView, NativeModules, Pressable, FlatList } from 'react-native';
 import { ParsedTransaction } from '../lib/smsParser';
@@ -32,7 +32,6 @@ interface Props {
 
 export default function BudgetsScreen({ transactions, theme }: Props) {
   const [budgets, setBudgets] = useState<{ [key: string]: number }>(DEFAULT_BUDGETS);
-  const [spent, setSpent] = useState<{ [key: string]: number }>({});
   const [loaded, setLoaded] = useState(false);
   const [viewingCategory, setViewingCategory] = useState<string | null>(null);
 
@@ -62,20 +61,17 @@ export default function BudgetsScreen({ transactions, theme }: Props) {
     return () => clearTimeout(timeout);
   }, [budgets, loaded]);
 
-  useEffect(() => {
+  // Worked out while drawing, not after it, so the first frame already has the right bars.
+  const spent = useMemo(() => {
     const monthlySpent: { [key: string]: number } = {};
-    const unseenCategories: string[] = [];
-
     transactions
       .filter(t => t.type === 'debit' && t.date.getMonth() === now.getMonth() && t.date.getFullYear() === now.getFullYear())
-      .forEach(t => {
-        const cat = t.category || 'Other';
-        monthlySpent[cat] = (monthlySpent[cat] || 0) + t.amount;
-        if (!(cat in budgets) && !unseenCategories.includes(cat)) unseenCategories.push(cat);
-      });
+      .forEach(t => { const cat = t.category || 'Other'; monthlySpent[cat] = (monthlySpent[cat] || 0) + t.amount; });
+    return monthlySpent;
+  }, [transactions]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-    setSpent(monthlySpent);
-
+  useEffect(() => {
+    const unseenCategories = Object.keys(spent).filter(cat => !(cat in budgets));
     if (unseenCategories.length > 0) {
       setBudgets(prev => {
         const next = { ...prev };
@@ -83,7 +79,7 @@ export default function BudgetsScreen({ transactions, theme }: Props) {
         return next;
       });
     }
-  }, [transactions]);
+  }, [spent]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const totalBudget = Object.values(budgets).reduce((a, b) => a + b, 0);
   const totalSpent = Object.values(spent).reduce((a, b) => a + b, 0);
@@ -105,6 +101,9 @@ export default function BudgetsScreen({ transactions, theme }: Props) {
   const viewingTransactions = transactions
     .filter(t => t.type === 'debit' && (t.category || 'Other') === viewingCategory && t.date.getMonth() === now.getMonth() && t.date.getFullYear() === now.getFullYear())
     .sort((a, b) => b.date.getTime() - a.date.getTime());
+
+  // Saved budgets arrive in a few milliseconds; until then draw nothing rather than the defaults, which would then change.
+  if (!loaded) return <View style={styles.fill} />;
 
   return (
     <View style={styles.fill}>

@@ -80,3 +80,16 @@ test('Budget screen renders the new layout', async () => {
   expect(t).toContain('Monthly limits');
   await ReactTestRenderer.act(() => r!.unmount());
 });
+
+test('Budget screen never shows default limits that then change: it waits for the saved ones', async () => {
+  let resolve!: (v: string) => void;
+  (NativeModules.SmsModule as any).loadData = jest.fn().mockReturnValue(new Promise<string>(r => { resolve = r; }));   // the screen keeps the object it saw at import, so change that one
+  const BudgetsScreen = require('../src/screens/BudgetsScreen').default;
+  const tx = [{ id: '1', type: 'debit', amount: 900, date: new Date(), category: 'Shopping', merchant: 'Amazon' }];
+  let r: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => { r = ReactTestRenderer.create(<BudgetsScreen transactions={tx} theme={THEMES.q} />); });
+  expect(allText(r!)).not.toContain('Monthly limits');          // nothing drawn yet, so nothing can jump
+  await ReactTestRenderer.act(async () => { resolve(JSON.stringify({ Shopping: 7777 })); await Promise.resolve(); await Promise.resolve(); });
+  expect(allText(r!)).toContain('Monthly limits');
+  await ReactTestRenderer.act(() => r!.unmount());
+});
