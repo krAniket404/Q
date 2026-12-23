@@ -11,6 +11,7 @@ import Field from './src/components/ui/Field';
 import Sheet from './src/components/ui/Sheet';
 import Text from './src/components/ui/Text';
 import ThemeVeil, { veil } from './src/components/ui/ThemeVeil';
+import { deleteAccount } from './src/lib/account';
 import { keptSummary } from './src/lib/kept';
 import HomeHeader from './src/components/home/HomeHeader';
 import SmartTrackingBanner from './src/components/home/SmartTrackingBanner';
@@ -791,6 +792,15 @@ export default function App() {
     setSession(null);
   };
 
+  // Deletes the account on the server first. Only when that worked is this phone cleared, so a failure never leaves a half-deleted account.
+  const handleDeleteAccount = async () => {
+    showStatus('Deleting your account…');
+    const r = await deleteAccount();
+    if (!r.ok) { showStatus(r.message || 'Could not delete the account.'); return; }
+    await handleLogout();
+    showStatus('Your account is deleted.');
+  };
+
   // Once signed in and agreed, see whether SMS access is already allowed, and read the latest messages if it is.
   useEffect(() => {
     if (!isLoaded || !session || !consentGiven || hasPermission !== null) { return; }
@@ -1422,7 +1432,7 @@ export default function App() {
   }
 
   if (!session) {
-    return <AuthScreen />;
+    return <><AuthScreen /><StatusStrip theme={theme} /></>;
   }
 
   if (consentGiven === null || (consentGiven && hasPermission === null)) { return waiting('Waking up Q', 'Getting your numbers ready'); }
@@ -1569,6 +1579,7 @@ export default function App() {
           resetAppData={resetAppData}
           accountEmail={(session as any)?.email ?? null}
           onLogout={handleLogout}
+          onDeleteAccount={handleDeleteAccount}
           userLabels={userLabels}
           pinnedFeatures={pinnedFeatures}
           togglePin={togglePin}

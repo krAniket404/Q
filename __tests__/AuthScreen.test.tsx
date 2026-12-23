@@ -231,7 +231,7 @@ describe('App wiring: email links', () => {
     expect(app).toContain('Linking.getInitialURL()'); expect(app).toContain("Linking.addEventListener('url'");
   });
   test('the new-password screen takes priority over the home screen and the sign-in screen', () => {
-    const a = app.indexOf('<NewPasswordScreen'), b = app.indexOf('return <AuthScreen />');
+    const a = app.indexOf('<NewPasswordScreen'), b = app.indexOf('<AuthScreen />');
     expect(a).toBeGreaterThan(0); expect(a).toBeLessThan(b);
   });
 });

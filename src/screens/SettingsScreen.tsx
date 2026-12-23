@@ -34,11 +34,12 @@ interface Props {
   theme: Theme;
   accountEmail?: string | null;
   onLogout?: () => void;
+  onDeleteAccount?: () => void;
 }
 
 export default function SettingsScreen({
   mode, setMode, resetAppData, userLabels, pinnedFeatures, togglePin,
-  currentThemeId, setTheme, appearance = 'dark', setAppearance, isBiometricEnabled, setIsBiometricEnabled, theme, accountEmail, onLogout
+  currentThemeId, setTheme, appearance = 'dark', setAppearance, isBiometricEnabled, setIsBiometricEnabled, theme, accountEmail, onLogout, onDeleteAccount
 }: Props) {
   const [showNotifications, setShowNotifications] = React.useState(false);
   const [showBlocker, setShowBlocker] = React.useState(false);
@@ -101,6 +102,12 @@ export default function SettingsScreen({
         <Text style={[styles.small, { color: theme.textSecondary }]}>Your SMS are read on this phone. Cloud sync stores only amounts and merchants. {userLabels.length} decisions logged.</Text>
         {accountEmail && onLogout ? <ConfirmButton kind="ghost" label="Log out" confirmLabel="Tap again to log out" onConfirm={onLogout} theme={theme} style={styles.button} /> : null}
         {accountEmail && onLogout ? <Text style={[styles.small, { color: theme.textSecondary, textAlign: 'center', marginTop: 8 }]}>Logging out makes this phone forget your data and stop alerts. Your transactions and labels stay in your account and come back when you log in.</Text> : null}
+        {accountEmail && onDeleteAccount ? (
+          <>
+            <ConfirmButton kind="text" label="Delete my account" confirmLabel="Tap again to delete everything" onConfirm={onDeleteAccount} theme={theme} color={theme.danger} style={styles.clear} />
+            <Text style={[styles.small, { color: theme.textSecondary, textAlign: 'center' }]}>Deletes your account and everything stored for it in the cloud. This cannot be undone.</Text>
+          </>
+        ) : null}
         <ConfirmButton kind="text" label="Clear data on this phone" confirmLabel="Tap again to erase this phone's data" onConfirm={resetAppData} theme={theme} color={theme.danger} style={styles.clear} />
       </Card>
 
