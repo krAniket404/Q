@@ -1,11 +1,11 @@
 // Shared design tokens for the glow-card look: a near-black room, cards that glow at the rim, smoky green glass controls.
 export const Palette = {
-  bg: '#020203',
-  panel: '#14181A',      // flat rows and form fields
-  glass: '#283432',      // buttons, segmented controls
-  glassBar: '#1B2221',   // tab bar
-  glassLit: '#3C4B48',   // the selected segment
-  plain: '#2E2D33',      // secondary buttons
+  bg: '#14100D',
+  panel: '#1E1813',      // flat rows and form fields
+  glass: '#2E251C',      // buttons, segmented controls
+  glassBar: '#241D16',   // tab bar
+  glassLit: '#43372A',   // the selected segment
+  plain: '#2E2923',      // secondary buttons
   ink: '#FFFFFF',
   silver: '#C7C7C9',     // captions, sentences
   smoke: '#A6A8AB',      // placeholders, fine print

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Animated, Easing, Image, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { THEMES, Theme } from '../theme/themes';
+import { Motion } from '../theme/motion';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -42,23 +43,22 @@ export function orbLook(theme: Theme) {
   };
 }
 
-/** The geometry of the Q, as fractions of the orb: a ring with one diagonal tail that crosses its lower right. */
+/** The brand Q, traced from the logo (white on clear, so any colour can be applied to it). */
+const Q_IMAGE = require('../assets/q-mark.png');
+const Q_RATIO = 384 / 290;   // height over width of the artwork
+
+/** Where the Q sits: centred in the orb, nudged up a hair so the tail sits under the middle of the light. */
 export function qGeometry(size: number) {
-  const d = size * 0.4, t = Math.max(2, size * 0.07), tail = d * 0.5;
-  const cx = size / 2, cy = size / 2 - size * 0.015;
-  return {
-    ring: { width: d, height: d, borderRadius: d / 2, borderWidth: t, left: cx - d / 2, top: cy - d / 2 },
-    tail: { width: tail, height: t, borderRadius: t / 2, left: cx + d * 0.3 - tail / 2 + t * 0.2, top: cy + d * 0.3 - t / 2 + t * 0.2 },
-  };
+  const width = size * 0.3, height = width * Q_RATIO;
+  return { box: { width, height, left: (size - width) / 2, top: (size - height) / 2 - size * 0.01 } };
 }
 
-/** Drawn, not typed, so it looks the same on every phone and carries its own soft glow. */
-export function QMark({ size, color, glow: lit = true }: { size: number; color: string; glow?: boolean }) {
-  const g = qGeometry(size), glow = lit ? `0 0 ${Math.round(size * 0.1)}px ${withAlpha(color, 0.7)}` : undefined;
+/** The logo's own Q, so the orb and the logo are the same letter. Tinted to read on the core. */
+export function QMark({ size, color }: { size: number; color: string; glow?: boolean }) {
+  const g = qGeometry(size);
   return (
     <View testID="q-mark" pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={[styles.abs, g.ring, { borderColor: color, boxShadow: glow }]} />
-      <View style={[styles.abs, g.tail, { backgroundColor: color, boxShadow: glow, transform: [{ rotate: '45deg' }] }]} />
+      <Image source={Q_IMAGE} resizeMode="contain" style={[styles.abs, g.box, { tintColor: color }]} />
     </View>
   );
 }
@@ -76,8 +76,8 @@ export function Orb({ size, theme = THEMES.q, style, live = true, mark = true }:
     breath.setValue(0);
     if (still || !live || process.env.NODE_ENV === 'test') { return undefined; }
     const a = Animated.loop(Animated.sequence([
-      Animated.timing(breath, { toValue: 1, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(breath, { toValue: 0, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(breath, { toValue: 1, duration: Motion.ambient, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(breath, { toValue: 0, duration: Motion.ambient, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
     ]));
     a.start();
     return () => a.stop();

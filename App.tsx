@@ -10,6 +10,8 @@ import Button from './src/components/ui/Button';
 import Field from './src/components/ui/Field';
 import Sheet from './src/components/ui/Sheet';
 import Text from './src/components/ui/Text';
+import ThemeVeil, { veil } from './src/components/ui/ThemeVeil';
+import { keptSummary } from './src/lib/kept';
 import HomeHeader from './src/components/home/HomeHeader';
 import SmartTrackingBanner from './src/components/home/SmartTrackingBanner';
 import QNoticed from './src/components/home/QNoticed';
@@ -22,6 +24,8 @@ import CardPicker from './src/components/home/CardPicker';
 import SortPayees from './src/components/SortPayees';
 import { categoryFor, isNamed, unsortedPayees } from './src/lib/categorizer';
 import InsightCards, { Insight } from './src/components/home/InsightCards';
+import { settleLayout } from './src/theme/motion';
+import StatusStrip, { showStatus } from './src/components/ui/StatusStrip';
 import FriendChallengeSheet from './src/components/home/FriendChallengeSheet';
 import CustomStreakSheet from './src/components/home/CustomStreakSheet';
 import { addCheckin, checkinLine, evaluateCheckins, pendingToday, sanitizeCheckins } from './src/lib/checkin';
@@ -30,8 +34,8 @@ import { ForecastDetail, GoalsDetail, HABITS, RepeatsDetail, StreaksDetail, Subs
 import { DEFAULT_PINS, HOME_CARDS, LAYOUT_VERSION, pinsFromSaved } from './src/lib/homeCards';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  StyleSheet, View, PermissionsAndroid, Alert, NativeModules, StatusBar, useColorScheme, AppState, ActivityIndicator, ScrollView,
-  RefreshControl, Vibration, LayoutAnimation, UIManager, Platform, DeviceEventEmitter, Linking
+  StyleSheet, View, PermissionsAndroid, NativeModules, StatusBar, useColorScheme, AppState, ActivityIndicator, ScrollView,
+  RefreshControl, Vibration, UIManager, Platform, DeviceEventEmitter, Linking
 } from 'react-native';
 import { parseBankSMS, ParsedTransaction } from './src/lib/smsParser';
 import { calculateDisciplineScore, calculateImpulseIndex, calculateWellnessScore, calculateVolatilityScore, detectSubscriptionLeaks } from './src/lib/behavioralEngine';
@@ -60,7 +64,7 @@ import { Appearance, themeFor } from './src/theme/themes';
 const { SmsModule } = NativeModules;
 const STORAGE_KEY = 'centiq_state_v1';
 
-// Enable LayoutAnimation for Android
+// Layout changes animate on Android too
 if (Platform.OS === 'android') {
   if (UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -120,6 +124,9 @@ export default function App() {
   const [showBriefing, setShowBriefing] = useState(false);
   const [isFetchingBriefing, setIsFetchingBriefing] = useState(false);
   const [notifAccessEnabled, setNotifAccessEnabled] = useState<boolean>(true);
+  // The first frame of Home is drawn only once this is known, so the banner is never inserted above content already on screen.
+  const [notifReady, setNotifReady] = useState(false);
+  const notifChecked = useRef(false);
 
   // PASTE YOUR GEMINI API KEY HERE
   const API_KEY = 'YOUR_GEMINI_API_KEY';
@@ -150,8 +157,8 @@ export default function App() {
   useEffect(() => {
     const onUrl = async (url: string | null) => {
       const r = await handleAuthUrl(url, kind => { if (kind === 'recovery') { setRecovering(true); } });
-      if (r.kind === 'error') { Alert.alert('Link problem', r.message); }
-      else if (r.kind === 'signed-in' && r.type === 'signup') { Alert.alert('Email confirmed', 'You are signed in. Welcome to Q.'); }
+      if (r.kind === 'error') { showStatus(r.message); }
+      else if (r.kind === 'signed-in' && r.type === 'signup') { showStatus('Email confirmed. Welcome to Q.'); }
     };
     Linking.getInitialURL().then(onUrl).catch(() => {});
     const sub = Linking.addEventListener('url', e => { onUrl(e.url); });
@@ -226,15 +233,10 @@ export default function App() {
       const errorMsg = e.message || e.toString();
 
       if (errorMsg.includes("not enrolled") || errorMsg.includes("no biometric")) {
-        Alert.alert(
-          "Security Required",
-          "Please set up a Fingerprint, FaceID, or PIN on your device settings first to use this feature.",
-          [{ text: "OK", onPress: () => {
-            setIsLocked(false);
-            setIsBiometricEnabled(false);
-            saveState({ isBiometricEnabled: false });
-          }}]
-        );
+        setIsLocked(false);
+        setIsBiometricEnabled(false);
+        saveState({ isBiometricEnabled: false });
+        showStatus('Set up a fingerprint or screen lock in your phone settings to use Privacy lock.');
       }
       // If user cancelled, we just stay on the lock screen with the "Unlock Now" button
     }
@@ -244,15 +246,19 @@ export default function App() {
     const checkNotifAccess = async () => {
       try {
         const enabled = await SmsModule.isNotificationServiceEnabled();
+        if (notifChecked.current) settleLayout();   // after the first look, a change slides in on the one curve
         setNotifAccessEnabled(enabled);
       } catch (e) {}
+      notifChecked.current = true;
+      setNotifReady(true);
     };
     checkNotifAccess();
+    const giveUp = setTimeout(() => setNotifReady(true), 1500);   // never hold the first screen for a slow answer
 
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') checkNotifAccess();
     });
-    return () => sub.remove();
+    return () => { sub.remove(); clearTimeout(giveUp); };
   }, []);
 
   // Check for notification button clicks when app opens
@@ -265,10 +271,7 @@ export default function App() {
           if (recentTxn) {
             const isImpulsive = result.isImpulsive;
             handleLabelTransaction(recentTxn, isImpulsive);
-            Alert.alert(
-              "Model Updated",
-              `Your latest transaction was logged as ${isImpulsive ? 'Impulsive' : 'Worth It'} from the notification.`
-            );
+            showStatus(`Your latest purchase is now marked ${isImpulsive ? 'Impulsive' : 'Worth it'}.`);
           }
         }
       } catch (e) {
@@ -492,6 +495,15 @@ export default function App() {
     return { persona, heatmap: days };
   }, [scores, transactions, avgAmount, recurringCharges]);
 
+  // The pull cord. It sets an explicit Dark or Light (so Match phone is switched off) and the room changes from behind a veil, with no flash.
+  const toggleMode = () => {
+    const next = theme.mode === 'dark' ? 'light' : 'dark';
+    veil(theme.bg);
+    triggerHaptic(15);
+    setAppearance(next);
+    saveState({ appearance: next });
+  };
+  const keptNow = useMemo(() => keptSummary(transactions, new Date()), [transactions]);
   const monthlySpendTotal = useMemo(() => {
     const now = new Date();
     return transactions
@@ -813,14 +825,7 @@ export default function App() {
   };
 
   const requestNotificationAccess = async () => {
-    Alert.alert(
-      "Enable Smart Tracking",
-      "To catch UPI and banking app transactions automatically, allow Q to access notifications.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Open Settings", onPress: () => NativeModules.SmsModule.openNotificationSettings() }
-      ]
-    );
+    NativeModules.SmsModule.openNotificationSettings();
   };
 
   const fetchMorningBriefing = async () => {
@@ -935,7 +940,7 @@ export default function App() {
         txn.category = categoryFor(txn, merchantMap, manualCategories);
       });
 
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      settleLayout();
       if (parsedTxns.length > 0) {
         phoneReadRef.current = true;   // the phone's own messages win over the cloud copy
         setTransactions(parsedTxns);
@@ -1007,7 +1012,7 @@ export default function App() {
     const updatedLabeledIds = [...labeledTxnIds, txn.id!];
     const updatedWorthIt = isImpulsive ? worthItTxnIds.filter(id => id !== txn.id!) : [...worthItTxnIds, txn.id!];
 
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    settleLayout();
 
     setUserLabels(updatedLabels);
     setLabeledTxnIds(updatedLabeledIds);
@@ -1242,9 +1247,9 @@ export default function App() {
   const resolvePurchase = async (id: string, bought: boolean) => {
     const purchase = pendingPurchases.find(p => p.id === id);
     if (bought) {
-      Alert.alert("Enjoy it", `You waited 24 hours. Go ahead and buy ${purchase?.name}.`);
+      showStatus(`You waited 24 hours. Go ahead and buy ${purchase?.name}.`);
     } else {
-      Alert.alert("Well done", `You resisted the impulse and saved ₹${purchase?.amount}.`);
+      showStatus(`Well done. You saved ₹${purchase?.amount}.`);
     }
     const updated = pendingPurchases.filter(p => p.id !== id);
     setPendingPurchases(updated);
@@ -1281,7 +1286,7 @@ export default function App() {
 
   const handleAddGoal = () => {
     if (!newGoalName || !newGoalTarget) {
-      Alert.alert("Error", "Please enter a goal name and target amount.");
+      showStatus('Add a goal name and a target amount.');
       return;
     }
     const colors = [C.accent, C.success, C.warning, C.purple, C.danger];
@@ -1305,7 +1310,7 @@ export default function App() {
   };
 
   const togglePin = (featureId: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    settleLayout();
     const isPinned = pinnedFeatures.includes(featureId);
     let updated;
     if (isPinned) {
@@ -1371,16 +1376,12 @@ export default function App() {
 
   const sweepIntoGoal = (amount: number) => {
     const tripGoal = goals.find(g => g.name.toLowerCase().includes('trip') || g.name.toLowerCase().includes('iceland'));
-    if (!tripGoal) { Alert.alert('No goal found', "Create a goal with 'Trip' in its name to move money into it."); return; }
-    Alert.alert('Move to goal', `Move ₹${amount.toLocaleString('en-IN')} into '${tripGoal.name}'?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Move', onPress: () => {
-        const updated = goals.map(g => g.id === tripGoal.id ? { ...g, current: g.current + amount } : g);
-        setGoals(updated);
-        saveState({ goals: updated });
-        triggerHaptic(50);
-      } },
-    ]);
+    if (!tripGoal) { showStatus("Make a goal with 'Trip' in its name to move money into it."); return; }
+    const updated = goals.map(g => g.id === tripGoal.id ? { ...g, current: g.current + amount } : g);
+    setGoals(updated);
+    saveState({ goals: updated });
+    triggerHaptic(50);
+    showStatus(`Moved ₹${amount.toLocaleString('en-IN')} into ${tripGoal.name}.`);
   };
 
   const toggleHabit = (id: string) => {
@@ -1399,14 +1400,11 @@ export default function App() {
     setCheckins(updated); saveState({ checkins: updated }); triggerHaptic(50);
   };
   const addCustomStreak = (s: CustomStreak) => {
-    if (customStreaks.length >= MAX_CUSTOM) { Alert.alert('That is plenty', `You can run ${MAX_CUSTOM} streaks at once. Remove one to add another.`); return; }
+    if (customStreaks.length >= MAX_CUSTOM) { showStatus(`You can run ${MAX_CUSTOM} streaks at once. Remove one to add another.`); return; }
     const updated = [...customStreaks, s];
     setCustomStreaks(updated); saveState({ customStreaks: updated }); setShowCustomStreak(false); triggerHaptic(50);
   };
-  const removeCustomStreak = (id: string) => Alert.alert('Remove this streak?', 'Q stops counting it.', [
-    { text: 'Keep', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: () => { const updated = customStreaks.filter(c => c.id !== id); setCustomStreaks(updated); saveState({ customStreaks: updated }); } },
-  ]);
+  const removeCustomStreak = (id: string) => { const updated = customStreaks.filter(c => c.id !== id); setCustomStreaks(updated); saveState({ customStreaks: updated }); };
 
   const turnOffLock = () => { setIsLocked(false); setIsBiometricEnabled(false); saveState({ isBiometricEnabled: false }); };
 
@@ -1418,7 +1416,7 @@ export default function App() {
     </View>
   );
 
-  if (!isLoaded || (!session && !authChecked)) { return waiting('Waking up Q', 'Getting your numbers ready'); }
+  if (!isLoaded || !notifReady || (!session && !authChecked)) { return waiting('Waking up Q', 'Getting your numbers ready'); }
 
   if (recovering && session) {
     return <NewPasswordScreen onDone={() => setRecovering(false)} onCancel={() => { setRecovering(false); handleLogout(); }} />;
@@ -1437,6 +1435,8 @@ export default function App() {
     return (
       <View style={[styles.screen, { backgroundColor: theme.bg }]}>
         <StatusBar barStyle={theme.mode === 'light' ? 'dark-content' : 'light-content'} backgroundColor={theme.bg} />
+        <StatusStrip theme={theme} />
+        <ThemeVeil />
         <View style={styles.bleed}><Beams theme={theme} /></View>
         <View style={styles.onboarding}>
           <Orb size={170} theme={theme} style={styles.onboardingCoin} />
@@ -1499,6 +1499,8 @@ export default function App() {
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>
       <StatusBar barStyle={theme.mode === 'light' ? 'dark-content' : 'light-content'} backgroundColor={theme.bg} />
+        <StatusStrip theme={theme} />
+        <ThemeVeil />
       {activeTab === 'dashboard' ? <View style={styles.bleed} pointerEvents="none"><Beams theme={theme} /></View> : null}
 
       {isLocked && (
@@ -1521,7 +1523,7 @@ export default function App() {
           showsVerticalScrollIndicator={false}
         >
           <Reveal index={0}>
-            <HomeHeader greeting={greetingFor(new Date().getHours())} monthSpend={monthlySpendTotal} todaySpend={transactions.length > 0 ? todaySpend : undefined} onWrap={() => setShowMonthlyWrap(true)} theme={theme} />
+            <HomeHeader greeting={greetingFor(new Date().getHours())} monthSpend={monthlySpendTotal} kept={keptNow} todaySpend={transactions.length > 0 ? todaySpend : undefined} onWrap={() => setShowMonthlyWrap(true)} onToggleMode={toggleMode} theme={theme} />
           </Reveal>
 
           {!notifAccessEnabled && <Reveal index={1}><SmartTrackingBanner onPress={requestNotificationAccess} theme={theme} /></Reveal>}

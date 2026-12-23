@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, ViewStyle } from 'react-native';
+import { Motion } from '../theme/motion';
 import { Orb } from './Orb';
 import { THEMES, Theme } from '../theme/themes';
 import { QCoreState } from '../theme/tokens';
@@ -22,7 +23,7 @@ export default function QCore({ state = 'idle', size = 108, theme = THEMES.q, st
   useEffect(() => {
     spin.setValue(0);
     if (still || !working) { return undefined; }
-    const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: true }));
+    const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: Motion.ambient / 2, easing: Easing.linear, useNativeDriver: true }));
     a.start();
     return () => a.stop();
   }, [working, still, spin]);

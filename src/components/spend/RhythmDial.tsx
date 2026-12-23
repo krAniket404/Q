@@ -6,6 +6,7 @@ import RoundButton from '../ui/RoundButton';
 import Text from '../ui/Text';
 import { Theme } from '../../theme/themes';
 import { GUTTER, TypeScale } from '../../theme/tokens';
+import { move } from '../../theme/motion';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { ParsedTransaction } from '../../lib/smsParser';
 import { busiestHour, formatHour, hourOf, isLateNight, lastMonthDebits, windowStats } from '../../lib/rhythm';
@@ -35,7 +36,7 @@ export default function RhythmDial({ transactions, theme }: { transactions: Pars
     const delta = ((target - unwrapped.current + 540) % 360) - 180; // shortest way round
     unwrapped.current += delta;
     if (reduce) { angle.setValue(unwrapped.current); return undefined; }
-    const a = Animated.timing(angle, { toValue: unwrapped.current, duration: 180, useNativeDriver: true });
+    const a = move(angle, unwrapped.current);
     a.start();
     return () => a.stop();
   }, [hour, reduce, angle]);

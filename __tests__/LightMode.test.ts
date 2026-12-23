@@ -10,7 +10,7 @@ const lum = (hex: string) => {
 };
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const SHARED = GLOW_NAMES.filter(n => n !== 'dusk');
-const IDS = ['q', 'haldi', 'rani', 'mor', 'none'];
+const IDS = ['q', 'rani', 'mor', 'none'];
 
 test('only the kept themes remain, each with a dark and a light version', () => {
   expect(Object.keys(THEMES).sort()).toEqual([...IDS].sort());
@@ -68,7 +68,7 @@ test('dot hues are deeper on a pale panel and stay readable', () => {
   });
 });
 
-test('dark themes are unchanged', () => {
-  expect(glowFor('sage', THEMES.q).edge).toBe('#5A756E');
+test('dark themes keep their own extras', () => {
+  expect(glowFor('sage', THEMES.rani).edge).toBe(THEMES.rani.glows!.sage.edge);
   expect(THEMES.q.dim).toBe('rgba(255,255,255,0.30)');
 });
