@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import ForecastChart from './ForecastChart';
+import ConfirmButton from '../ui/ConfirmButton';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
 import Money from '../ui/Money';
@@ -64,7 +65,7 @@ export function StreaksDetail({ active, days, onManage, onCreate, onFriend, cust
           <Row title={c.name} theme={theme} last={false}
             sub={`${c.rule}${c.goalDays ? ` · goal ${c.goalDays} days` : ''}${c.passes ? ' · 1 free pass' : ''}`}
             right={<Text style={[styles.small, { color: theme.textSecondary }]}><Money size={26} rupee={false} theme={theme}>{c.days}</Money> {c.days === 1 ? 'day' : 'days'}</Text>} />
-          <Button label="Remove" accessibilityLabel={`Remove ${c.name}`} kind="text" onPress={c.onRemove} theme={theme} color={theme.textSecondary} style={{ alignSelf: 'flex-start' }} />
+          <ConfirmButton label="Remove" accessibilityLabel={`Remove ${c.name}`} confirmLabel="Tap again to remove" kind="text" onConfirm={c.onRemove} theme={theme} color={theme.textSecondary} style={{ alignSelf: 'flex-start' }} />
         </View>
       ))}
       {shown.map((h, i) => (

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, Pressable, StyleSheet, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import Text from './ui/Text';
+import { Motion } from '../theme/motion';
 import { Theme } from '../theme/themes';
 import { Palette, TypeScale } from '../theme/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -35,12 +36,12 @@ export function onTabBarScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
 }
 
 export const TAB_BAR_CLEARANCE = 150; // bottom padding scroll content needs so nothing hides behind the bar
-const MOVE = { duration: 260, useNativeDriver: true };
+const MOVE = { duration: Motion.duration, easing: Motion.ease, useNativeDriver: true };
 
 // The bubble is elastic: it leaves by stretching towards the new tab, then gathers itself and is round again as it lands.
-const EASE = Easing.bezier(0.65, 0, 0.35, 1);
-export const GLIDE = 460;
-const OUT = 180; // the part of the glide spent stretching; the rest is spent settling
+const EASE = Motion.ease;
+export const GLIDE = Motion.duration;
+const OUT = Math.round(Motion.duration * 0.4); // the part of the glide spent stretching; the rest is spent settling
 /** How much longer the bubble gets, as a share of its width. Longer trips stretch it more. */
 export const stretchFor = (tabs: number) => Math.min(0.5, 0.22 + 0.08 * Math.abs(tabs));
 

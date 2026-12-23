@@ -111,16 +111,16 @@ test('switching between log in and sign up clears old errors', async () => {
 describe('logging out', () => {
   const props: any = { mode: 'strict', setMode: jest.fn(), resetAppData: jest.fn(), userLabels: [], pinnedFeatures: [], togglePin: jest.fn(), currentThemeId: 'q', setTheme: jest.fn(), isBiometricEnabled: false, setIsBiometricEnabled: jest.fn(), theme: THEMES.q };
   test('Settings shows who is signed in, and confirms before logging out', async () => {
-    const onLogout = jest.fn(); const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const onLogout = jest.fn();
     let r: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => { r = ReactTestRenderer.create(<SettingsScreen {...props} accountEmail="a@b.com" onLogout={onLogout} />); });
     expect(allText(r!)).toContain('a@b.com');
+    expect(allText(r!)).toMatch(/forget your data/);                           // what it does is said up front, no pop-up
     await ReactTestRenderer.act(async () => { by(r!, 'Log out').props.onPress(); });
-    expect(onLogout).not.toHaveBeenCalled();                                  // nothing happens until confirmed
-    const buttons = spy.mock.calls[0][2] as any[];
-    expect(buttons.map(b => b.text)).toEqual(['Cancel', 'Log out']);
-    expect(String(spy.mock.calls[0][1])).toMatch(/forget your data/);
-    buttons[1].onPress(); expect(onLogout).toHaveBeenCalledTimes(1);
+    expect(onLogout).not.toHaveBeenCalled();                                  // the first tap only arms the button
+    expect(allText(r!)).toContain('Tap again to log out');
+    await ReactTestRenderer.act(async () => { by(r!, 'Tap again to log out: Log out').props.onPress(); });
+    expect(onLogout).toHaveBeenCalledTimes(1);
     await ReactTestRenderer.act(() => r!.unmount());
   });
   test('no Account card when nobody is signed in', async () => {

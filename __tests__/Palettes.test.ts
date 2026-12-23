@@ -8,7 +8,7 @@ const lum = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-const NEW = ['haldi', 'rani', 'mor'];
+const NEW = ['q', 'rani', 'mor'];
 const SHARED = GLOW_NAMES.filter(n => n !== 'dusk');
 
 describe.each(NEW)('theme %s', id => {
@@ -34,9 +34,6 @@ describe.each(NEW)('theme %s', id => {
   });
 });
 
-test('the default theme and the monochrome theme are untouched', () => {
-  expect(glowFor('sage', THEMES.q).edge).toBe('#5A756E');
-  expect(categoryLook('Groceries', THEMES.q).tint).toBe('#9CCFBF');
+test('the monochrome theme keeps its single card colour', () => {
   expect(glowFor('ember', THEMES.none)).toEqual(glowFor('sage', THEMES.none));
-  expect(glowFor('dusk', THEMES.haldi)).toEqual(glowFor('dusk', THEMES.q));
 });

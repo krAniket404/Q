@@ -36,7 +36,7 @@ export default function PaceHero({ totalBudget, totalSpent, daysLeft, daysInMont
       <FanGauge value={frac} color={over ? theme.accent : undefined} theme={theme}
         label={`${Math.round(frac * 100)} percent of the budget used, ${Math.round(elapsed * 100)} percent of the month gone. ${LABEL[state]}`}>
         <Money size={36} theme={theme}>
-          {over ? Math.abs(Math.round(remaining)).toLocaleString('en-IN') : <AnimatedNumber value={perDay} duration={700} />}
+          {over ? Math.abs(Math.round(remaining)).toLocaleString('en-IN') : <AnimatedNumber value={perDay} />}
         </Money>
         <Text style={cap}>{over ? 'over' : 'a day'}</Text>
       </FanGauge>

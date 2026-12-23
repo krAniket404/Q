@@ -32,7 +32,7 @@ export default function WellnessCard({ scores, theme }: Props) {
     <View>
       <Card glow="sage" at="50% 66%" size="62% 78%" theme={theme} style={styles.card}>
         <FanGauge value={scores.wellness / 100} label={`Financial wellness score ${scores.wellness} out of 100`} theme={theme}>
-          <Money size={46} rupee={false} theme={theme}><AnimatedNumber value={scores.wellness} duration={700} /></Money>
+          <Money size={46} rupee={false} theme={theme}><AnimatedNumber value={scores.wellness} /></Money>
           <Text style={[styles.of, { color: theme.textPrimary }]}>of 100</Text>
         </FanGauge>
       </Card>

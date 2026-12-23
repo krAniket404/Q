@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
 import AnimatedNumber from '../AnimatedNumber';
+import { Motion, move as glide } from '../../theme/motion';
 import Card from '../ui/Card';
 import Money from '../ui/Money';
 import Text from '../ui/Text';
@@ -36,9 +37,9 @@ export default function ForecastChart({ forecast: f, theme }: { forecast: MonthF
     if (reduce) { draw.setValue(1); open.setValue(1); return undefined; }
     draw.setValue(0); open.setValue(0);
     const run = Animated.sequence([
-      Animated.timing(draw, { toValue: 1, delay: 150, duration: 400 + 800 * (today / n), easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(open, { toValue: 1, duration: 300 + 700 * (1 - today / n), easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: true })),
+      glide(draw, 1),
+      glide(open, 1),
+      Animated.loop(Animated.timing(pulse, { toValue: 1, duration: Motion.ambient, easing: Motion.ease, useNativeDriver: true })),
     ]);
     run.start();
     return () => run.stop();
@@ -91,7 +92,7 @@ export default function ForecastChart({ forecast: f, theme }: { forecast: MonthF
   return (
     <Card title="By month end" sub={range || undefined} glow="cobalt" at="50% 58%" size="64% 66%" theme={theme}>
       <Money size={TypeScale.hero} theme={theme} accessibilityLabel={rupees(f.projected)}>
-        {reduce ? Math.round(f.projected).toLocaleString('en-IN') : <AnimatedNumber value={Math.round(f.projected)} duration={1300} />}
+        {reduce ? Math.round(f.projected).toLocaleString('en-IN') : <AnimatedNumber value={Math.round(f.projected)} />}
       </Money>
       <View accessible accessibilityRole="adjustable" accessibilityLabel={`Spending this month: ${rupees(f.spent)} by day ${today} of ${n}, heading for about ${rupees(f.projected)}. ${compared}`}
         accessibilityValue={{ text: sel === null ? '' : read.filter(Boolean).join('. ') }}

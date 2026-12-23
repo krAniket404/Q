@@ -1,7 +1,8 @@
 import React from 'react';
 import { onTabBarScroll } from '../components/FloatingTabBar';
-import { View, StyleSheet, Pressable, Alert, ScrollView, Modal } from 'react-native';
+import { View, StyleSheet, Pressable, ScrollView, Modal } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import ConfirmButton from '../components/ui/ConfirmButton';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import Text from '../components/ui/Text';
@@ -42,23 +43,6 @@ export default function SettingsScreen({
   const [showBlocker, setShowBlocker] = React.useState(false);
   const [showCards, setShowCards] = React.useState(false);
   const [showThemes, setShowThemes] = React.useState(false);
-
-  const handleClearData = () => {
-    Alert.alert(
-      "Clear App Data",
-      "Are you sure you want to wipe your local ML model and settings? This cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Clear", style: "destructive", onPress: () => resetAppData() }
-      ]
-    );
-  };
-
-  const confirmLogout = () => Alert.alert(
-    'Log out?',
-    'This phone will forget your data and stop sending alerts. Your transactions and labels stay in your account and come back when you log in again. Settings kept only on this phone, such as streak habits, are cleared.',
-    [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: onLogout }]
-  );
 
   const line = (first?: boolean) => [styles.row, !first && { borderTopWidth: 1, borderTopColor: theme.border }];
   const badge = (b?: [string, GlowName]) => (b ? <IconBadge icon={b[0]} glow={b[1]} theme={theme} /> : null);
@@ -114,8 +98,9 @@ export default function SettingsScreen({
           </View>
         ) : null}
         <Text style={[styles.small, { color: theme.textSecondary }]}>Your SMS are read on this phone. Cloud sync stores only amounts and merchants. {userLabels.length} decisions logged.</Text>
-        {accountEmail && onLogout ? <Button kind="ghost" label="Log out" onPress={confirmLogout} theme={theme} style={styles.button} /> : null}
-        <Button kind="text" label="Clear data on this phone" onPress={handleClearData} theme={theme} color={theme.danger} style={styles.clear} />
+        {accountEmail && onLogout ? <ConfirmButton kind="ghost" label="Log out" confirmLabel="Tap again to log out" onConfirm={onLogout} theme={theme} style={styles.button} /> : null}
+        {accountEmail && onLogout ? <Text style={[styles.small, { color: theme.textSecondary, textAlign: 'center', marginTop: 8 }]}>Logging out makes this phone forget your data and stop alerts. Your transactions and labels stay in your account and come back when you log in.</Text> : null}
+        <ConfirmButton kind="text" label="Clear data on this phone" confirmLabel="Tap again to erase this phone's data" onConfirm={resetAppData} theme={theme} color={theme.danger} style={styles.clear} />
       </Card>
 
       <Modal visible={showNotifications} animationType="slide" onRequestClose={() => setShowNotifications(false)}>
