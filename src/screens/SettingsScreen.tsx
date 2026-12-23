@@ -1,6 +1,7 @@
 import React from 'react';
 import { onTabBarScroll } from '../components/FloatingTabBar';
-import { View, StyleSheet, Pressable, ScrollView, Modal } from 'react-native';
+import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
+import Panel from '../components/ui/Panel';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import ConfirmButton from '../components/ui/ConfirmButton';
 import Button from '../components/ui/Button';
@@ -103,12 +104,12 @@ export default function SettingsScreen({
         <ConfirmButton kind="text" label="Clear data on this phone" confirmLabel="Tap again to erase this phone's data" onConfirm={resetAppData} theme={theme} color={theme.danger} style={styles.clear} />
       </Card>
 
-      <Modal visible={showNotifications} animationType="slide" onRequestClose={() => setShowNotifications(false)}>
+      <Panel mode="screen" visible={showNotifications} onClose={() => setShowNotifications(false)}>
         <NotificationSettingsScreen theme={theme} onClose={() => setShowNotifications(false)} />
-      </Modal>
-      <Modal visible={showBlocker} animationType="slide" onRequestClose={() => setShowBlocker(false)}>
+      </Panel>
+      <Panel mode="screen" visible={showBlocker} onClose={() => setShowBlocker(false)}>
         <AppBlockerScreen theme={theme} onClose={() => setShowBlocker(false)} />
-      </Modal>
+      </Panel>
       <CardPicker visible={showCards} onClose={() => setShowCards(false)} pinned={pinnedFeatures} onToggle={togglePin} theme={theme} />
       <Sheet visible={showThemes} onClose={() => setShowThemes(false)} title="Theme" theme={theme}>
         {setAppearance ? (

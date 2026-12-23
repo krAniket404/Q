@@ -1,5 +1,6 @@
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
+import Panel from './Panel';
 import RoundButton from './RoundButton';
 import Text from './Text';
 import { Theme } from '../../theme/themes';
@@ -11,9 +12,7 @@ interface Props { visible: boolean; onClose: () => void; title: string; sub?: st
 /** The one dialog shape in the app: a panel that rises from the bottom, with a title and a close button. */
 export default function Sheet({ visible, onClose, title, sub, theme, children }: Props) {
   return (
-    <Modal animationType="fade" transparent visible={visible} onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable accessible={false} style={styles.shade} onPress={onClose} />
+    <Panel mode="sheet" visible={visible} onClose={onClose}>
         <View style={[styles.sheet, { backgroundColor: theme.bg, borderColor: theme.border }]}>
           <View style={styles.head}>
             <View style={styles.fill}>
@@ -24,15 +23,13 @@ export default function Sheet({ visible, onClose, title, sub, theme, children }:
           </View>
           {children}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)' },
-  sheet: { maxHeight: '86%', marginTop: -RADIUS, borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, borderTopWidth: 1, padding: 20, paddingBottom: 32 },
+  sheet: { maxHeight: Dimensions.get('window').height * 0.86, borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, borderTopWidth: 1, padding: 20, paddingBottom: 32 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
   title: { fontSize: 22, lineHeight: 28, fontFamily: Typography.fontFamilyMedium },
   sub: { fontSize: TypeScale.label, lineHeight: 21, marginTop: 2 },

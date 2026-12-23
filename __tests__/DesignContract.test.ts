@@ -30,3 +30,8 @@ test('layout changes go through settleLayout(), not presets', () => {
   const bad = files.filter(f => rel(f) !== 'src/theme/motion.ts').filter(f => code(f).some(l => /LayoutAnimation\.(Presets|configureNext)/.test(l)));
   expect(bad.map(rel)).toEqual([]);
 });
+
+test('every cover-the-screen layer is drawn by Panel, so they all open and close the same way', () => {
+  const bad = files.filter(f => rel(f) !== 'src/components/ui/Panel.tsx').filter(f => code(f).some(l => /<Modal\b/.test(l) || /animationType=/.test(l)));
+  expect(bad.map(rel)).toEqual([]);
+});
