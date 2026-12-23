@@ -17,3 +17,16 @@
 
 # Suppress warnings
 -dontwarn javax.annotation.**
+
+# Methods JavaScript calls on the native modules, and the modules themselves, are looked up by name at run time
+-keepclassmembers class * { @com.facebook.react.bridge.ReactMethod *; }
+-keep class * extends com.facebook.react.bridge.ReactContextBaseJavaModule { *; }
+-keep class * implements com.facebook.react.ReactPackage { *; }
+-keep @com.facebook.proguard.annotations.DoNotStrip class *
+-keepclassmembers class * { @com.facebook.proguard.annotations.DoNotStrip *; }
+
+# Hermes and the JS engine bridges
+-keep class com.facebook.jni.** { *; }
+-dontwarn com.facebook.react.**
+-dontwarn okhttp3.**
+-dontwarn okio.**

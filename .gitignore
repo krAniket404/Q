@@ -81,3 +81,6 @@ android/keystore.properties
 *.patch
 payment-lock-ALL/
 *.zip
+
+# Your own bank messages for the accuracy test. Never upload.
+test-data/real-sms.json

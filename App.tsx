@@ -11,6 +11,9 @@ import Field from './src/components/ui/Field';
 import Sheet from './src/components/ui/Sheet';
 import Text from './src/components/ui/Text';
 import ThemeVeil, { veil } from './src/components/ui/ThemeVeil';
+import { Entitlement, entitlementFrom, loadEntitlement } from './src/lib/entitlement';
+import PaywallScreen from './src/screens/PaywallScreen';
+import Panel from './src/components/ui/Panel';
 import { deleteAccount } from './src/lib/account';
 import { keptSummary } from './src/lib/kept';
 import HomeHeader from './src/components/home/HomeHeader';
@@ -143,6 +146,8 @@ export default function App() {
 
   const [mode, setMode] = useState<'strict' | 'liberal' | null>(null);
   const [worthItTxnIds, setWorthItTxnIds] = useState<string[]>([]);
+  const [entitlement, setEntitlement] = useState<Entitlement>(entitlementFrom(null));
+  const [showPaywall, setShowPaywall] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'transactions' | 'budgets' | 'coach' | 'settings'>('dashboard');
 
   const [model] = useState(new UserBehaviorModel());
@@ -792,6 +797,10 @@ export default function App() {
     setSession(null);
   };
 
+  // Who has Pro comes from the server. While the paywall is switched off (see src/lib/entitlement.ts) everybody has it.
+  useEffect(() => { if (session?.uid) loadEntitlement(session.uid).then(setEntitlement); }, [session?.uid]);
+  const requirePro = (): boolean => { if (entitlement.pro) return true; setShowPaywall(true); return false; };
+
   // Deletes the account on the server first. Only when that worked is this phone cleared, so a failure never leaves a half-deleted account.
   const handleDeleteAccount = async () => {
     showStatus('Deleting your account…');
@@ -1112,8 +1121,7 @@ export default function App() {
 
       await supabase.from('profiles').upsert({
         id: userId,
-        mode: mode || 'liberal',
-        subscription_status: 'active'
+        mode: mode || 'liberal'
       }, { onConflict: 'id' });
 
       console.log(`[Backend] Supabase Cloud sync complete ✅`);
@@ -1575,7 +1583,7 @@ export default function App() {
       ) : (
         <SettingsScreen
           mode={mode}
-          setMode={(m) => { setMode(m); saveState({ mode: m }); }}
+          setMode={(m) => { if (m === 'liberal' && !requirePro()) return; setMode(m); saveState({ mode: m }); }}
           resetAppData={resetAppData}
           accountEmail={(session as any)?.email ?? null}
           onLogout={handleLogout}
@@ -1657,7 +1665,10 @@ export default function App() {
 
       <SortPayees visible={showSort} onClose={() => setShowSort(false)} payees={unsorted} onPick={setPayeeCategory} theme={theme} />
 
-      <FloatingTabBar active={activeTab as TabId} onChange={(t) => setActiveTab(t)} theme={theme} />
+      <Panel mode="screen" visible={showPaywall} onClose={() => setShowPaywall(false)}>
+        <PaywallScreen onClose={() => setShowPaywall(false)} onSubscribe={() => showStatus('Subscriptions open at launch. Your trial is still running.')} loading={false} theme={theme} />
+      </Panel>
+      <FloatingTabBar active={activeTab as TabId} onChange={(t) => { if (t === 'coach' && !requirePro()) return; setActiveTab(t); }} theme={theme} />
     </View>
   );
 }
