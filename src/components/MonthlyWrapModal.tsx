@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Modal, StyleSheet, Share, Dimensions, Animated, Pressable } from 'react-native';
-import { Coin } from './Coin';
+import { Orb } from './Orb';
 import RoundButton from './ui/RoundButton';
 import Button from './ui/Button';
 import Money from './ui/Money';
@@ -103,7 +103,7 @@ export default function MonthlyWrapModal({ visible, onClose, scores, wrapData, t
 
         <View style={styles.slide} pointerEvents="box-none">
           <View pointerEvents="none">
-            {activeSlide === 0 ? <Coin size={190} style={styles.core} /> : null}
+            {activeSlide === 0 ? <Orb size={150} theme={C} style={styles.core} /> : null}
             <Text style={[styles.label, { color: C.textPrimary }]}>{slide.label}</Text>
             {slide.value}
             {slide.words ? <Text style={[styles.words, { color: C.textPrimary }]}>{slide.words}</Text> : null}

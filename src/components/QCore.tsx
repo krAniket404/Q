@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, ViewStyle } from 'react-native';
-import { Coin } from './Coin';
+import { Orb } from './Orb';
 import { THEMES, Theme } from '../theme/themes';
 import { QCoreState } from '../theme/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -10,10 +10,10 @@ interface Props {
   size?: number;
   theme?: Theme;
   style?: ViewStyle;
-  children?: React.ReactNode; // shown on a round glass plate instead of the coin
+  children?: React.ReactNode; // shown on a round glass plate instead of the orb
 }
 
-/** Q's recurring mark: the coin. It is still unless Q is working; only `analyzing` sends a thin light around it. */
+/** Q's recurring mark: the orb of light. It is still unless Q is working; only `analyzing` sends a thin light around it. */
 export default function QCore({ state = 'idle', size = 108, theme = THEMES.q, style, children }: Props) {
   const still = useReduceMotion();
   const working = state === 'analyzing';
@@ -33,7 +33,7 @@ export default function QCore({ state = 'idle', size = 108, theme = THEMES.q, st
     <View accessible accessibilityRole="image" accessibilityLabel={`Q, ${state}`} style={[{ width: size, height: size }, style]}>
       {children
         ? <View pointerEvents="none" style={[styles.plate, round, { backgroundColor: theme.glassStrong, borderColor: theme.borderStrong }]}>{children}</View>
-        : <Coin size={working ? size * 0.78 : size} style={working ? { margin: size * 0.11 } : undefined} />}
+        : <Orb size={working ? size * 0.78 : size} theme={theme} style={working ? { margin: size * 0.11 } : undefined} />}
       {working ? <Animated.View pointerEvents="none" style={[styles.orbit, round, { borderColor: theme.border, borderTopColor: theme.on, transform: [{ rotate }] }]} /> : null}
     </View>
   );

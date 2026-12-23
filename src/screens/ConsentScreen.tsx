@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, ScrollView, Modal, Linking } from 'react-native';
-import { Beams, Coin } from '../components/Coin';
+import { Beams } from '../components/Coin';
+import { Orb } from '../components/Orb';
 import Button from '../components/ui/Button';
 import Text from '../components/ui/Text';
 import { GUTTER, TypeScale } from '../theme/tokens';
@@ -43,7 +44,7 @@ export default function ConsentScreen({ theme, onAgree }: Props) {
     <View style={[s.wrap, { backgroundColor: theme.bg }]}>
       <Beams theme={theme} />
       <ScrollView style={s.fill} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        <Coin size={190} style={s.coin} />
+        <Orb size={140} theme={theme} style={s.coin} />
         <Text accessibilityRole="header" style={[s.title, { color: theme.textPrimary }]}>Before we read your messages</Text>
         <Text style={[s.body, { color: theme.textSecondary }]} accessibilityLabel="Consent summary">{CONSENT_SHORT}</Text>
         <Button kind="text" label="Read the full privacy policy" onPress={() => setOpen(true)} theme={theme} style={s.link} />
@@ -59,7 +60,7 @@ const s = StyleSheet.create({
   wrap: { flex: 1, paddingHorizontal: GUTTER, paddingTop: 48, paddingBottom: 28 },
   fill: { flex: 1 },
   content: { flexGrow: 1, justifyContent: 'flex-end', paddingBottom: 20 },
-  coin: { alignSelf: 'center', marginBottom: 36 },
+  coin: { alignSelf: 'center', marginBottom: 72 },
   title: { fontSize: 32, lineHeight: 41, marginBottom: 12, fontFamily: Typography.fontFamilyMedium },
   body: { fontSize: TypeScale.body, lineHeight: 24, marginBottom: 8 },
   link: { alignSelf: 'flex-start' },

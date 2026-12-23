@@ -2,7 +2,8 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import FloatingTabBar, { TAB_BAR_CLEARANCE, TabId, onTabBarScroll } from './src/components/FloatingTabBar';
 import { runCycle, replanNow, maybeLiveNudge, ensurePermissionOnce, clearNotificationState } from './src/notifications/NotificationService';
 import { signOutEverywhere } from './src/lib/auth';
-import { Beams, Coin } from './src/components/Coin';
+import { Beams } from './src/components/Coin';
+import { Orb } from './src/components/Orb';
 import QCore from './src/components/QCore';
 import Reveal from './src/components/Reveal';
 import Button from './src/components/ui/Button';
@@ -1438,7 +1439,7 @@ export default function App() {
         <StatusBar barStyle={theme.mode === 'light' ? 'dark-content' : 'light-content'} backgroundColor={theme.bg} />
         <View style={styles.bleed}><Beams theme={theme} /></View>
         <View style={styles.onboarding}>
-          <Coin size={230} style={styles.onboardingCoin} />
+          <Orb size={170} theme={theme} style={styles.onboardingCoin} />
           <Text style={[styles.headline, styles.headlineLight, { color: theme.textPrimary }]}>Understand your</Text>
           <Text style={[styles.headline, { color: theme.textPrimary }]}>money habits</Text>
           <Text style={[styles.body, { color: theme.textSecondary, marginTop: 8 }]}>Not just where you spend, but why. Connect your bank messages to begin.</Text>
@@ -1661,7 +1662,7 @@ const styles = StyleSheet.create({
   lock: { zIndex: 10000, justifyContent: 'center', alignItems: 'center', padding: 36 },
   bleed: { position: 'absolute', top: 0, left: 0, right: 0 },
   onboarding: { flex: 1, justifyContent: 'flex-end', paddingBottom: 30 },
-  onboardingCoin: { alignSelf: 'center', marginBottom: 56 },
+  onboardingCoin: { alignSelf: 'center', marginBottom: 96 },
   headline: { fontSize: 38, lineHeight: 50, fontFamily: Typography.fontFamilyMedium },
   headlineLight: { fontFamily: Typography.light },
   sheetScroll: { flexGrow: 0 },

@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Coin } from '../components/Coin';
+import { Orb } from '../components/Orb';
 import Button from '../components/ui/Button';
 import Money from '../components/ui/Money';
 import Text from '../components/ui/Text';
@@ -23,7 +23,7 @@ const FEATURES = [
 export default function PaywallScreen({ onClose, onSubscribe, loading, theme }: Props) {
   return (
     <View style={[styles.wrap, { backgroundColor: theme.bg }]}>
-      <Coin size={150} style={styles.coin} />
+      <Orb size={110} theme={theme} style={styles.coin} />
       <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>Q Pro</Text>
       {FEATURES.map(([name, desc]) => (
         <View key={name} style={[styles.row, { borderTopColor: theme.border }]}>

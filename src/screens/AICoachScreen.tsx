@@ -3,7 +3,7 @@ import { View, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView,
 import { ParsedTransaction } from '../lib/smsParser';
 import { Theme } from '../theme/themes';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { Coin } from '../components/Coin';
+import { Orb } from '../components/Orb';
 import QStatus from '../components/QStatus';
 import Reveal from '../components/Reveal';
 import Sheet from '../components/ui/Sheet';
@@ -230,7 +230,7 @@ export default function AICoachScreen({ transactions, scores, theme }: Props) {
       {messages.length === 0 ? (
         <ScrollView style={styles.fill} contentContainerStyle={styles.start} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Reveal index={0}>
-            <Coin size={120} style={styles.coin} />
+            <Orb size={84} theme={theme} style={styles.coin} />
             <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>Ask Q why.</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>It knows your spending, and it will be honest about it.</Text>
           </Reveal>
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, minHeight: 44 },
   start: { paddingBottom: 24 },
-  coin: { marginLeft: -6 },
+  coin: { marginLeft: 6, marginBottom: 28 },
   title: { fontSize: TypeScale.title, lineHeight: 42, marginTop: 14, marginBottom: 4 },
   body: { fontSize: TypeScale.body, lineHeight: 24 },
   small: { fontSize: TypeScale.micro, lineHeight: 19 },
