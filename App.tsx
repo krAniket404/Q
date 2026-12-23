@@ -15,6 +15,7 @@ import { Entitlement, entitlementFrom, loadEntitlement } from './src/lib/entitle
 import PaywallScreen from './src/screens/PaywallScreen';
 import Panel from './src/components/ui/Panel';
 import { resilient } from './src/lib/net';
+import { Flags, FlagKey, cachedFlags, flagMessage, flagOn, loadFlags } from './src/lib/flags';
 import { deleteAccount } from './src/lib/account';
 import { keptSummary } from './src/lib/kept';
 import HomeHeader from './src/components/home/HomeHeader';
@@ -149,6 +150,7 @@ export default function App() {
   const [worthItTxnIds, setWorthItTxnIds] = useState<string[]>([]);
   const [entitlement, setEntitlement] = useState<Entitlement>(entitlementFrom(null));
   const [showPaywall, setShowPaywall] = useState(false);
+  const [flags, setFlags] = useState<Flags>({});
   const [activeTab, setActiveTab] = useState<'dashboard' | 'transactions' | 'budgets' | 'coach' | 'settings'>('dashboard');
 
   const [model] = useState(new UserBehaviorModel());
@@ -800,6 +802,16 @@ export default function App() {
 
   // Who has Pro comes from the server. While the paywall is switched off (see src/lib/entitlement.ts) everybody has it.
   useEffect(() => { if (session?.uid) loadEntitlement(session.uid).then(setEntitlement); }, [session?.uid]);
+  // Remote switches: the last answer first (so a feature you turned off stays off offline), then the fresh one.
+  useEffect(() => {
+    let alive = true;
+    cachedFlags().then(f => alive && setFlags(f));
+    const refresh = () => loadFlags().then(f => alive && setFlags(f));
+    refresh();
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') refresh(); });
+    return () => { alive = false; sub.remove(); };
+  }, []);
+  const featureOn = (key: FlagKey): boolean => { if (flagOn(flags, key)) return true; showStatus(flagMessage(flags, key)); return false; };
   const requirePro = (): boolean => { if (entitlement.pro) return true; setShowPaywall(true); return false; };
 
   // Deletes the account on the server first. Only when that worked is this phone cleared, so a failure never leaves a half-deleted account.
@@ -1101,7 +1113,7 @@ export default function App() {
   };
 
   const syncToCloud = async (txns: ParsedTransaction[]) => {
-    if (!session || !isLoaded) return;
+    if (!session || !isLoaded || !flagOn(flags, 'cloud_sync')) return;
     const userId = session.uid;
     console.log(`[Backend] Syncing ${txns.length} transactions to cloud for user ${userId}...`);
 
@@ -1497,7 +1509,7 @@ export default function App() {
     subs: () => <SubscriptionsDetail items={recurringCharges.knownSubscriptions} total={recurringCharges.totalSubsCost} theme={theme} />,
     forecast: () => <ForecastDetail forecast={monthForecast} risk={monthlyForecast.overspendRisk} level={monthlyForecast.riskLevel} color={monthlyForecast.riskColor} theme={theme} />,
     goals: () => <GoalsDetail goals={goals} onNew={leaveTileFor(() => setShowAddGoalModal(true))} onDeposit={id => leaveTileFor(() => setDepositGoalId(id))()} theme={theme} />,
-    streaks: () => <StreaksDetail active={activeStreaks} days={streakData} onManage={leaveTileFor(() => setShowStreakModal(true))} onCreate={leaveTileFor(() => setShowCustomStreak(true))} onFriend={leaveTileFor(() => setShowFriend(true))}
+    streaks: () => <StreaksDetail active={activeStreaks} days={streakData} onManage={leaveTileFor(() => setShowStreakModal(true))} onCreate={leaveTileFor(() => setShowCustomStreak(true))} onFriend={leaveTileFor(() => { if (featureOn('friend_challenge')) setShowFriend(true); })}
       checkin={{ streak: checkinStatus.streak, best: checkinStatus.best, line: checkinLine(checkinStatus, pendingNow), checkedToday: checkinStatus.checkedToday, canCheckIn: pendingNow === 0, next: checkinStatus.next, onCheckIn: doCheckIn }}
       custom={customStatus.map(({ s, st }) => ({ id: s.id, name: s.name, rule: describeRule(s), days: st.days, goalDays: s.goalDays, passes: st.passes, onRemove: () => removeCustomStreak(s.id) }))} theme={theme} />,
     vault: () => <WaitDetail items={pendingPurchases} onAdd={leaveTileFor(() => setShowPauseModal(true))} onResolve={resolvePurchase} theme={theme} />,
@@ -1669,7 +1681,7 @@ export default function App() {
       <Panel mode="screen" visible={showPaywall} onClose={() => setShowPaywall(false)}>
         <PaywallScreen onClose={() => setShowPaywall(false)} onSubscribe={() => showStatus('Subscriptions open at launch. Your trial is still running.')} loading={false} theme={theme} />
       </Panel>
-      <FloatingTabBar active={activeTab as TabId} onChange={(t) => { if (t === 'coach' && !requirePro()) return; setActiveTab(t); }} theme={theme} />
+      <FloatingTabBar active={activeTab as TabId} onChange={(t) => { if (t === 'coach' && (!featureOn('ai_coach') || !requirePro())) return; setActiveTab(t); }} theme={theme} />
     </View>
   );
 }

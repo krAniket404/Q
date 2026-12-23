@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-23",
+  "version": "2026-12-24",
   "title": "Q Privacy Policy",
   "intro": "Q is a money-habits app in alpha testing. This page explains, in plain words, what Q reads, what it keeps on your phone, what it uploads, and how to get your data deleted.",
   "consentShort": "Q reads only bank and UPI transaction messages on your phone, to show how you spend. It ignores one-time passwords and personal chats. The amount, merchant, category and date of each transaction are saved to your private Q account so your data is there when you log in again. Your data is never sold.",
@@ -25,7 +25,8 @@
         "For each transaction: the amount, merchant name, category, date and whether it was money out or in.",
         "Your answers to \"worth it\" and \"impulsive\" prompts, and the settings of the personal model built from them.",
         "Your email address and your chosen mode.",
-        "Q does not upload the text of your messages, your phone number, your contacts or your bank account numbers."
+        "Q does not upload the text of your messages, your phone number, your contacts or your bank account numbers.",
+        "If Q crashes or a screen fails, a short error report is sent so it can be fixed: what failed, the app version and the phone type. It never includes your messages, amounts, merchants or names."
       ]
     },
     {
