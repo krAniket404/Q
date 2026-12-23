@@ -87,8 +87,6 @@ export default function MonthlyWrapModal({ visible, onClose, scores, wrapData, t
     }
   };
 
-  if (!visible) return null;
-
   const slide = SLIDES[activeSlide];
   return (
     <Panel mode="fade" visible={visible} onClose={onClose}>
