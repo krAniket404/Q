@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, Linking } from 'react-native';
-import Panel from '../components/ui/Panel';
+import { View, StyleSheet, ScrollView, Modal, Linking } from 'react-native';
 import { Beams } from '../components/Coin';
 import { Orb } from '../components/Orb';
 import Button from '../components/ui/Button';
@@ -30,12 +29,12 @@ export function PolicyText({ theme }: { theme: Theme }) {
 
 export function PolicyModal({ theme, visible, onClose }: { theme: Theme; visible: boolean; onClose: () => void }) {
   return (
-    <Panel mode="screen" visible={visible} onClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <PolicyText theme={theme} />
         <Button label="Close" accessibilityLabel="Close policy" onPress={onClose} theme={theme} style={{ margin: 20 }} />
       </View>
-    </Panel>
+    </Modal>
   );
 }
 

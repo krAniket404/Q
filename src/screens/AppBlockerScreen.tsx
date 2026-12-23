@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Panel from '../components/ui/Panel';
-import { ActivityIndicator, AppState, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import DetailHeader from '../components/ui/DetailHeader';
@@ -211,9 +210,9 @@ export default function AppBlockerScreen({ theme, onClose }: { theme: Theme; onC
         </Text>
       </ScrollView>
 
-      <Panel mode="screen" visible={picker} onClose={() => setPicker(false)}>
+      <Modal visible={picker} animationType="slide" onRequestClose={() => setPicker(false)}>
         <AppPicker theme={theme} chosen={cfg.apps} onClose={() => setPicker(false)} onDone={apps => { setPicker(false); update({ apps }); }} />
-      </Panel>
+      </Modal>
     </View>
   );
 }

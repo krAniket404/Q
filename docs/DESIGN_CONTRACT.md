@@ -42,9 +42,3 @@ More rules will be added here as they arrive. Add each one in the founder's own 
 - **Home leads with what was kept** (income minus spend this month, with a comparison to the same day last month). With no income detected it says what was spent instead, and never claims a "kept" figure it cannot back.
 - **No jumps on the first frame.** The first screen waits (up to 1.5 s) for the notification-access answer, so the banner is never inserted above content already on screen. The line under the big number reserves its height.
 - **Pull cord.** A drag past 56 pt switches Dark/Light. A tap only tugs. Screen readers get a normal switch. The room changes from behind a veil of the old colour fading on the one curve. Settings keeps Dark / Light / Match phone.
-
-## Round 3 decisions
-
-- **One cover-the-screen layer.** `Panel` draws every sheet, full screen and fade (Sheet, Settings sub-screens, Consent policy, app picker, monthly wrap) on the one curve and length, with an exit as smooth as the entrance. Native modal animations are not used anywhere; a test fails if `<Modal` or `animationType` appears outside `Panel`.
-- **The wait is one light.** The loading screen is the orb on the app's own background, with no words to appear and vanish.
-- **The morning briefing sheet** reserves its height while loading, so it does not resize when the text arrives.

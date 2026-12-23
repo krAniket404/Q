@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import Panel from './ui/Panel';
-import { View, StyleSheet, Share, Dimensions, Animated, Pressable } from 'react-native';
+import { View, Modal, StyleSheet, Share, Dimensions, Animated, Pressable } from 'react-native';
 import { Orb } from './Orb';
 import RoundButton from './ui/RoundButton';
 import Button from './ui/Button';
@@ -91,7 +90,7 @@ export default function MonthlyWrapModal({ visible, onClose, scores, wrapData, t
 
   const slide = SLIDES[activeSlide];
   return (
-    <Panel mode="fade" visible={visible} onClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={[styles.container, glowStyle(slide.glow, C, '50% 52%', '70% 58%')]} onPress={handlePress}>
         <View style={styles.progress} pointerEvents="none">
           {SLIDES.map((_, i) => (
@@ -113,7 +112,7 @@ export default function MonthlyWrapModal({ visible, onClose, scores, wrapData, t
           {slide.end ? <Button kind="ghost" label="Share" onPress={share} theme={C} style={styles.share} /> : null}
         </View>
       </Pressable>
-    </Panel>
+    </Modal>
   );
 }
 
