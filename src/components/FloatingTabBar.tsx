@@ -93,7 +93,7 @@ export default function FloatingTabBar({ active, onChange, theme }: { active: Ta
     <Animated.View style={[styles.wrap, { transform: [{ translateY: slide }] }]} pointerEvents="box-none">
       {/* Soft fade so content never collides with the bar */}
       <View style={[styles.fade, { experimental_backgroundImage: `linear-gradient(180deg, ${theme.bg}00 0%, ${theme.bg} 70%)` }]} pointerEvents="none" />
-      <View style={[styles.bar, { backgroundColor: theme.id === 'q' ? Palette.glassBar : theme.bg, borderColor: theme.borderStrong }]} accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+      <View style={[styles.bar, { backgroundColor: theme.id === 'q' && theme.mode === 'dark' ? Palette.glassBar : theme.glass, borderColor: theme.borderStrong }]} accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
         {w > 0 && (
           <Animated.View pointerEvents="none" style={[styles.indicator, { width: itemW }, bubble]}>
             <View style={[styles.pill, { backgroundColor: theme.glassHighlight, borderColor: theme.borderStrong }]} />

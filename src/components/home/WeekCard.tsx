@@ -5,7 +5,7 @@ import Money from '../ui/Money';
 import RoundButton from '../ui/RoundButton';
 import Text from '../ui/Text';
 import { Theme } from '../../theme/themes';
-import { DIM, TypeScale } from '../../theme/tokens';
+import { TypeScale } from '../../theme/tokens';
 
 export interface Week { weekNum: number; data: { day: string; amount: number }[] }
 interface Props { weeks: Week[]; maxValue: number; theme: Theme }
@@ -39,7 +39,7 @@ export default function WeekCard({ weeks, maxValue, theme }: Props) {
       <View style={styles.plot}>
         {week.data.map((d, n) => (
           <Pressable key={d.day} accessibilityRole="button" accessibilityLabel={`${d.day}, ₹${rupees(d.amount)}`} accessibilityState={{ selected: day === n }} onPress={() => setDay(day === n ? null : n)} style={styles.col}>
-            <View style={[styles.bar, { height: d.amount > 0 ? Math.max(10, Math.min(1, d.amount / maxValue) * PLOT) : 10, backgroundColor: n === lit ? theme.accent : DIM }]} />
+            <View style={[styles.bar, { height: d.amount > 0 ? Math.max(10, Math.min(1, d.amount / maxValue) * PLOT) : 10, backgroundColor: n === lit ? theme.accent : theme.dim }]} />
             <Text style={[styles.day, { color: theme.textPrimary }]}>{d.day}</Text>
           </Pressable>
         ))}

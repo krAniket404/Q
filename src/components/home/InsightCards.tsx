@@ -6,7 +6,7 @@ import Money from '../ui/Money';
 import Text from '../ui/Text';
 import { GlowName, glowStyle } from '../../theme/glows';
 import { Theme } from '../../theme/themes';
-import { DIM, GUTTER, RADIUS, TypeScale } from '../../theme/tokens';
+import { GUTTER, RADIUS, TypeScale } from '../../theme/tokens';
 import { Typography } from '../../theme/typography';
 
 export type InsightKind = 'hike' | 'duplicate' | 'weekend' | 'late' | 'top' | 'unusual' | 'sweep';
@@ -35,19 +35,19 @@ export function mixKinds(items: Insight[]): Insight[] {
     .map(x => x.item);
 }
 
-function Graphic({ item }: { item: Insight }) {
+function Graphic({ item, theme }: { item: Insight; theme: Theme }) {
   if (item.from !== undefined) {
     const top = Math.max(item.from, item.figure, 1);
     return (
       <View style={styles.graphic}>
-        <View style={[styles.bar, { width: `${Math.max(4, (item.from / top) * 100)}%`, backgroundColor: DIM }]} />
-        <View style={[styles.bar, styles.lit, { width: `${Math.max(4, (item.figure / top) * 100)}%` }]} />
+        <View style={[styles.bar, { width: `${Math.max(4, (item.from / top) * 100)}%`, backgroundColor: theme.dim }]} />
+        <View style={[styles.bar, { backgroundColor: theme.textPrimary, width: `${Math.max(4, (item.figure / top) * 100)}%` }]} />
       </View>
     );
   }
   if (item.share === undefined) { return null; }
   const on = item.share > 0 ? Math.max(1, Math.round(Math.min(item.share, 1) * 10)) : 0;
-  return <View style={[styles.graphic, styles.steps]}>{STEPS.map(i => <View key={i} style={[styles.step, i < on ? styles.lit : styles.dim]} />)}</View>;
+  return <View style={[styles.graphic, styles.steps]}>{STEPS.map(i => <View key={i} style={[styles.step, { backgroundColor: i < on ? theme.textPrimary : theme.dim }]} />)}</View>;
 }
 
 /** What Q sees: one glowing card per finding, swiped sideways. Expects to sit in a parent with GUTTER side padding that does not clip it. */
@@ -71,11 +71,11 @@ export default function InsightCards({ items, onSweep, onSort, theme }: { items:
             <View accessible style={styles.body}>
               <View style={styles.top}>
                 <Text numberOfLines={1} style={[styles.title, { color: theme.textPrimary }]}>{n.title}</Text>
-                <View style={styles.badge}><Icon name={n.icon} size={18} color={theme.textPrimary} /></View>
+                <View style={[styles.badge, { borderColor: theme.overlayLine, backgroundColor: theme.overlay }]}><Icon name={n.icon} size={18} color={theme.textPrimary} /></View>
               </View>
               <View>
                 <Money size={36} rupee={!!n.rupee} unit={n.unit} theme={theme}>{Math.round(n.figure).toLocaleString('en-IN')}</Money>
-                <Graphic item={n} />
+                <Graphic item={n} theme={theme} />
                 <Text style={[styles.text, { color: theme.textPrimary }]}>{n.text}</Text>
               </View>
             </View>
@@ -99,13 +99,11 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, justifyContent: 'space-between', gap: 22 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flex: 1, fontSize: TypeScale.label },
-  badge: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   graphic: { marginTop: 10, gap: 5 },
   steps: { flexDirection: 'row' },
   step: { flex: 1, height: 8, borderRadius: 4 },
   bar: { height: 8, borderRadius: 4 },
-  lit: { backgroundColor: '#FFFFFF' },
-  dim: { backgroundColor: DIM },
   text: { fontSize: TypeScale.label, lineHeight: 21, marginTop: 12 },
   action: { alignSelf: 'flex-start' },
 });

@@ -257,7 +257,7 @@ export default function AICoachScreen({ transactions, scores, theme }: Props) {
             ) : (
               <Reveal>
                 <View style={[styles.answer, { backgroundColor: theme.glass, borderColor: glowFor('dusk', theme).edge }]}>
-                  <QStatus text="diagnosis" tone="ai" />
+                  <QStatus text="diagnosis" tone="ai" theme={theme} />
                   <Text style={[styles.body, styles.answerText, { color: theme.textPrimary }]}>{item.content}</Text>
                 </View>
               </Reveal>

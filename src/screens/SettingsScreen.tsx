@@ -11,7 +11,7 @@ import Toggle from '../components/ui/Toggle';
 import IconBadge from '../components/ui/IconBadge';
 import { GlowName } from '../theme/glows';
 import CardPicker from '../components/home/CardPicker';
-import { Theme, THEMES } from '../theme/themes';
+import { Appearance, LIGHT_THEMES, Theme, THEMES } from '../theme/themes';
 import { TypeScale } from '../theme/tokens';
 import NotificationSettingsScreen from '../notifications/NotificationSettingsScreen';
 import AppBlockerScreen from './AppBlockerScreen';
@@ -25,6 +25,8 @@ interface Props {
   togglePin: (id: string) => void;
   currentThemeId: string;
   setTheme: (id: string) => void;
+  appearance?: Appearance;
+  setAppearance?: (a: Appearance) => void;
   isBiometricEnabled: boolean;
   setIsBiometricEnabled: (v: boolean) => void;
   theme: Theme;
@@ -34,7 +36,7 @@ interface Props {
 
 export default function SettingsScreen({
   mode, setMode, resetAppData, userLabels, pinnedFeatures, togglePin,
-  currentThemeId, setTheme, isBiometricEnabled, setIsBiometricEnabled, theme, accountEmail, onLogout
+  currentThemeId, setTheme, appearance = 'dark', setAppearance, isBiometricEnabled, setIsBiometricEnabled, theme, accountEmail, onLogout
 }: Props) {
   const [showNotifications, setShowNotifications] = React.useState(false);
   const [showBlocker, setShowBlocker] = React.useState(false);
@@ -97,7 +99,7 @@ export default function SettingsScreen({
 
       <Card title="Look" theme={theme}>
         {link('Home cards', `${pinnedFeatures.length} showing`, 'Choose Home cards', () => setShowCards(true), true, ['view-dashboard-outline', 'dusk'])}
-        {link('Theme', theme.name, 'Choose a theme', () => setShowThemes(true), false, ['palette-outline', 'orchid'])}
+        {link('Appearance', theme.name, 'Choose a theme', () => setShowThemes(true), false, ['palette-outline', 'orchid'])}
       </Card>
 
       <Card title="Scoring" sub={mode === 'strict' ? 'Every purchase counts towards your impulse score.' : 'Purchases you mark "Worth it" are left out.'} theme={theme}>
@@ -124,7 +126,15 @@ export default function SettingsScreen({
       </Modal>
       <CardPicker visible={showCards} onClose={() => setShowCards(false)} pinned={pinnedFeatures} onToggle={togglePin} theme={theme} />
       <Sheet visible={showThemes} onClose={() => setShowThemes(false)} title="Theme" theme={theme}>
-        {Object.values(THEMES).map((t, i) => choice(t.name, currentThemeId === t.id, () => setTheme(t.id), i === 0, undefined, [t.accent, t.borderStrong]))}
+        {setAppearance ? (
+          <View style={{ marginBottom: 8 }}>
+            <Segmented role="radio" options={[{ id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }, { id: 'system', label: 'Match phone', name: 'Match phone setting' }]} value={appearance} onChange={setAppearance} theme={theme} />
+          </View>
+        ) : null}
+        {Object.values(THEMES).map((t, i) => {
+          const shown = (theme.mode === 'light' ? LIGHT_THEMES : THEMES)[t.id];
+          return choice(t.name, currentThemeId === t.id, () => setTheme(t.id), i === 0, undefined, [shown.accent, shown.borderStrong]);
+        })}
       </Sheet>
     </ScrollView>
   );

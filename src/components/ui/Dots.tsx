@@ -2,11 +2,10 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Dot, litCount } from '../../lib/dotkit';
 import { Theme } from '../../theme/themes';
-import { UNLIT } from '../../theme/tokens';
 
 /** Draws dots as plain Views, so no SVG module is needed. Keep a graphic to roughly 100 dots. */
 export const Dots = React.memo(function Dots({ dots, width, height, theme }: { dots: Dot[]; width: number; height: number; theme: Theme }) {
-  const color = { hi: theme.textPrimary, mid: theme.textSecondary, lo: UNLIT, accent: theme.accent };
+  const color = { hi: theme.textPrimary, mid: theme.textSecondary, lo: theme.unlit, accent: theme.accent };
   return (
     <View pointerEvents="none" style={{ width, height }}>
       {dots.map((d, i) => (
@@ -25,7 +24,7 @@ export function DotLine({ share, marker, color, theme }: { share: number; marker
   return (
     <View pointerEvents="none" style={styles.line}>
       {Array.from({ length: COUNT }, (_, i) => (
-        <View key={i} style={[styles.dot, { backgroundColor: i === mark ? theme.accent : i < on ? lit(i) : UNLIT }]} />
+        <View key={i} style={[styles.dot, { backgroundColor: i === mark ? theme.accent : i < on ? lit(i) : theme.unlit }]} />
       ))}
     </View>
   );

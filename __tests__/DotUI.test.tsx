@@ -37,7 +37,8 @@ test('dot colours run low to high, match per category, and never pass for the ac
   expect(categoryColor('Food', q)).toBe(categoryColor('Dining & Delivery', q));
   expect(categoryColor('Something new', q)).toBe(q.textPrimary);
   expect(hue('pink', THEMES.none)).toBe(THEMES.none.textPrimary);
-  expect(hue('blue', THEMES.azure)).toBe(THEMES.azure.textPrimary);
+  const blueish = { ...THEMES.q, accent: '#38BDF8' };
+  expect(hue('blue', blueish)).toBe(blueish.textPrimary);   // a hue too close to the accent becomes plain ink
 });
 
 test('old all-on layouts move to the calm default once; real choices are kept', () => {

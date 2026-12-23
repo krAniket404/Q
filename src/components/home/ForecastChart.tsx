@@ -7,14 +7,13 @@ import Text from '../ui/Text';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { forecastOn, lineSegments, MonthForecast } from '../../lib/forecast';
 import { Theme } from '../../theme/themes';
-import { TypeScale, UNLIT } from '../../theme/tokens';
+import { TypeScale } from '../../theme/tokens';
 
 const HEIGHT = 176;
 const PAD = 10;
 const LINE = 3;
 const DOT = 12;
 const RING = 34;
-const FAINT = 'rgba(255,255,255,0.5)';
 const rupees = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`;
 
 /**
@@ -101,7 +100,7 @@ export default function ForecastChart({ forecast: f, theme }: { forecast: MonthF
         {ready ? (
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Animated.View style={[StyleSheet.absoluteFill, { opacity: draw.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
-              {f.last.slice(1, n + 1).map((v, i) => <View key={i} style={[styles.past, { left: plot.x(i + 1) - 1.5, top: plot.y(v) - 1.5 }]} />)}
+              {f.last.slice(1, n + 1).map((v, i) => <View key={i} style={[styles.past, { backgroundColor: theme.textSecondary, left: plot.x(i + 1) - 1.5, top: plot.y(v) - 1.5 }]} />)}
             </Animated.View>
 
             {plot.ahead.map((a, i) => {
@@ -119,14 +118,14 @@ export default function ForecastChart({ forecast: f, theme }: { forecast: MonthF
             {/* A window that slides right while its content stays put, so the line appears to be drawn. */}
             <Animated.View style={[styles.window, { width: tip.x, transform: [{ translateX: draw.interpolate({ inputRange: [0, 1], outputRange: [plot.line[0].x - tip.x, 0] }) }] }]}>
               <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: draw.interpolate({ inputRange: [0, 1], outputRange: [tip.x - plot.line[0].x, 0] }) }] }]}>
-                {plot.line.slice(1).map((p, i) => <View key={`s${i}`} style={[styles.stem, { left: p.x - 1, top: p.y, height: HEIGHT - PAD - p.y }]} />)}
+                {plot.line.slice(1).map((p, i) => <View key={`s${i}`} style={[styles.stem, { backgroundColor: theme.unlit, left: p.x - 1, top: p.y, height: HEIGHT - PAD - p.y }]} />)}
                 {plot.segments.map((s, i) => (
                   <View key={i} style={[styles.line, { left: s.left, top: s.top, width: s.width, backgroundColor: theme.textPrimary, transform: [{ rotate: `${s.angle}rad` }] }]} />
                 ))}
               </Animated.View>
             </Animated.View>
 
-            {sel !== null ? <View style={[styles.hair, { left: plot.x(sel) - 0.5 }]} /> : null}
+            {sel !== null ? <View style={[styles.hair, { backgroundColor: theme.textSecondary, left: plot.x(sel) - 0.5 }]} /> : null}
 
             <Animated.View style={[styles.head, { transform: [
               { translateX: draw.interpolate({ inputRange: [0, 1], outputRange: [plot.line[0].x, tip.x] }) },
@@ -149,7 +148,7 @@ export default function ForecastChart({ forecast: f, theme }: { forecast: MonthF
         <View style={styles.key}><View style={[styles.keyLine, { backgroundColor: theme.textPrimary }]} /><Text style={cap}>This month</Text></View>
         <View style={styles.key}><View style={[styles.keyDot, { backgroundColor: theme.accent }]} /><Text style={cap}>Today</Text></View>
         {today < n ? <View style={styles.key}><View style={[styles.keyBar, { backgroundColor: theme.on }]} /><Text style={cap}>Likely range</Text></View> : null}
-        {hasLast ? <View style={styles.key}>{[0, 1, 2].map(i => <View key={i} style={styles.keyPast} />)}<Text style={cap}>Last month</Text></View> : null}
+        {hasLast ? <View style={styles.key}>{[0, 1, 2].map(i => <View key={i} style={[styles.keyPast, { backgroundColor: theme.textSecondary }]} />)}<Text style={cap}>Last month</Text></View> : null}
       </View>
     </Card>
   );
@@ -161,11 +160,11 @@ const styles = StyleSheet.create({
   plot: { height: HEIGHT, marginTop: 10, marginHorizontal: -PAD },
   window: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
   line: { position: 'absolute', height: LINE, borderRadius: LINE / 2 },
-  stem: { position: 'absolute', width: 2, borderRadius: 1, backgroundColor: UNLIT },
-  past: { position: 'absolute', width: 3, height: 3, borderRadius: 1.5, backgroundColor: FAINT },
+  stem: { position: 'absolute', width: 2, borderRadius: 1, },
+  past: { position: 'absolute', width: 3, height: 3, borderRadius: 1.5, },
   range: { opacity: 0.6 },
   mid: { position: 'absolute', width: 3, height: 3, borderRadius: 1.5 },
-  hair: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: FAINT },
+  hair: { position: 'absolute', top: 0, bottom: 0, width: 1, },
   head: { position: 'absolute', left: 0, top: 0, width: 0, height: 0 },
   ring: { position: 'absolute', left: -RING / 2, top: -RING / 2, width: RING, height: RING, borderRadius: RING / 2, borderWidth: 2 },
   dot: { position: 'absolute', left: -DOT / 2, top: -DOT / 2, width: DOT, height: DOT, borderRadius: DOT / 2 },
@@ -177,5 +176,5 @@ const styles = StyleSheet.create({
   keyLine: { width: 14, height: LINE, borderRadius: LINE / 2 },
   keyDot: { width: 8, height: 8, borderRadius: 4 },
   keyBar: { width: 5, height: 14, borderRadius: 2.5, opacity: 0.6 },
-  keyPast: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: FAINT },
+  keyPast: { width: 3, height: 3, borderRadius: 1.5, },
 });

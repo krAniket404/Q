@@ -36,7 +36,7 @@ export default function WellnessCard({ scores, theme }: Props) {
           <Text style={[styles.of, { color: theme.textPrimary }]}>of 100</Text>
         </FanGauge>
       </Card>
-      <QStatus text={core.text} tone={core.tone} />
+      <QStatus text={core.text} tone={core.tone} theme={theme} />
       <View style={styles.grid}>
         {parts.map(([label, value]) => <Readout key={label} label={label} theme={theme} style={styles.cell}>{value}</Readout>)}
       </View>

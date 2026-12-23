@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from '../ui/Text';
 import { Theme } from '../../theme/themes';
-import { DIM, TypeScale } from '../../theme/tokens';
+import { TypeScale } from '../../theme/tokens';
 import { categoryLook } from '../../theme/categoryColors';
 
 const PLOT = 120;
@@ -19,7 +19,7 @@ function Tower({ cat, value, limit, scale, theme, onPress }: { cat: string; valu
     <Pressable accessibilityRole="button" accessibilityLabel={`${cat}: ₹${Math.round(value)} spent, limit ₹${Math.round(limit)}${over ? ', over limit' : ''}. View transactions`}
       onPress={onPress} style={({ pressed }) => [styles.col, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={styles.plot}>
-        {limit > 0 ? <View style={[styles.bar, styles.track, { height: Math.max(10, (limit / scale) * PLOT) }]} /> : null}
+        {limit > 0 ? <View style={[styles.bar, { backgroundColor: theme.dim, height: Math.max(10, (limit / scale) * PLOT) }]} /> : null}
         <View style={[styles.bar, { height: Math.max(10, (value / scale) * PLOT), backgroundColor: over ? theme.accent : categoryLook(cat, theme).tint }]} />
       </View>
       <Text style={[styles.value, { color: theme.textPrimary }]}>₹{compact(value)}</Text>
@@ -47,7 +47,6 @@ const styles = StyleSheet.create({
   col: { width: 86, alignItems: 'center' },
   plot: { height: PLOT, width: 12, justifyContent: 'flex-end' },
   bar: { position: 'absolute', bottom: 0, left: 0, width: 12, borderRadius: 6 },
-  track: { backgroundColor: DIM },
   value: { fontSize: TypeScale.label, marginTop: 12 },
   name: { fontSize: TypeScale.micro, lineHeight: 18 },
   empty: { fontSize: TypeScale.label, lineHeight: 24 },

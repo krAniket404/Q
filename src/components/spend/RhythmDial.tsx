@@ -61,7 +61,7 @@ export default function RhythmDial({ transactions, theme }: { transactions: Pars
       const r = R * 0.5 + R * 0.34 * rel;
       const d = 6;                    // same size for every dot: distance from the hub already shows the amount
       const late = isLateNight(t.date.getHours());
-      const color = late ? theme.accent : 'rgba(255,255,255,0.75)';
+      const color = late ? theme.accent : theme.textSecondary;
       return { key: `${t.id || i}-${i}`, x: R + Math.cos(a) * r - d / 2, y: R + Math.sin(a) * r - d / 2, d, color, late };
     });
   }, [debits, avg, R, theme]);
@@ -72,7 +72,7 @@ export default function RhythmDial({ transactions, theme }: { transactions: Pars
 
   return (
     <Card title="Your money has a rhythm." sub="Each dot is a purchase, further out is bigger. Highlighted dots are after 9 PM." glow="plum" at="50% 50%" size="62% 50%" theme={theme}>
-      <QStatus text={lateWindow ? 'found a late-night pattern' : 'found your busiest hour'} tone={lateWindow ? 'warn' : 'ok'} />
+      <QStatus text={lateWindow ? 'found a late-night pattern' : 'found your busiest hour'} tone={lateWindow ? 'warn' : 'ok'} theme={theme} />
 
       <View
         ref={box}
@@ -85,8 +85,8 @@ export default function RhythmDial({ transactions, theme }: { transactions: Pars
         onAccessibilityAction={e => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
         style={{ alignSelf: 'center', width: size, height: size, marginTop: 18 }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={e => fromPoint(e.nativeEvent.locationX, e.nativeEvent.locationY)}>
-          <View pointerEvents="none" style={[styles.ring, { width: size, height: size, borderRadius: R, borderColor: 'rgba(255,255,255,0.16)' }]} />
-          <View pointerEvents="none" style={[styles.ring, { left: R * 0.5, top: R * 0.5, width: R, height: R, borderRadius: R / 2, borderColor: 'rgba(255,255,255,0.16)' }]} />
+          <View pointerEvents="none" style={[styles.ring, { width: size, height: size, borderRadius: R, borderColor: theme.overlayLine }]} />
+          <View pointerEvents="none" style={[styles.ring, { left: R * 0.5, top: R * 0.5, width: R, height: R, borderRadius: R / 2, borderColor: theme.overlayLine }]} />
           {Array.from({ length: 24 }).map((_, h) => {
             const major = h % 6 === 0;
             return (

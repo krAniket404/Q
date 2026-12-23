@@ -22,7 +22,7 @@ export default function DiagnosticSteps({ facts, theme }: { facts: Fact[]; theme
 
   return (
     <View style={[styles.wrap, { backgroundColor: theme.glass }]} accessible accessibilityLiveRegion="polite" accessibilityLabel="Q is reading your data">
-      <QStatus text="reading your data" tone="ai" />
+      <QStatus text="reading your data" tone="ai" theme={theme} />
       {facts.slice(0, shown).map((f, i) => (
         <Reveal key={f.label + i}>
           <View style={styles.row}>

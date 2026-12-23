@@ -4,7 +4,7 @@ import Card from '../ui/Card';
 import Text from '../ui/Text';
 import { spindles } from '../../lib/spindles';
 import { Theme } from '../../theme/themes';
-import { DIM, TypeScale } from '../../theme/tokens';
+import { TypeScale } from '../../theme/tokens';
 
 export interface MapDay { date: Date; amount: number; late?: number; isImpulsive: boolean }
 
@@ -26,7 +26,7 @@ export default function MonthMapCard({ days, theme }: { days: MapDay[]; theme: T
   const picked = sel === null ? null : days[sel];
   const read = picked && `${short(picked.date)}: ${picked.amount > 0 ? rupees(picked.amount) : 'nothing spent'}${picked.late ? `, ${rupees(picked.late)} after 9 PM` : ''}${picked.isImpulsive ? ' · impulse' : ''}`;
   const red = days.filter(d => d.isImpulsive).length;
-  const color = { hot: theme.accent, dim: DIM, dot: DIM };
+  const color = { hot: theme.accent, dim: theme.dim, dot: theme.dim };
   return (
     <Card title="Last 30 days" glow="ember" at="52% 60%" size="62% 66%" theme={theme}>
       <Text accessibilityLiveRegion="polite" style={[styles.cap, styles.read, { color: theme.textPrimary }]}>{read || 'Daytime above, after 9 PM below. Tap a day.'}</Text>

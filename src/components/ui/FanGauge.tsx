@@ -14,7 +14,7 @@ export default function FanGauge({ value, radius = 128, label, color, theme, chi
       {Array.from({ length: SEGMENTS }, (_, i) => (
         // Each arm is a full-diameter box centred on the middle of the arc, so plain rotation is enough.
         <View key={i} pointerEvents="none" style={[styles.arm, { left: radius, width: w, height: radius * 2, transform: [{ rotate: `${-90 + (180 * i) / (SEGMENTS - 1)}deg` }] }]}>
-          <View style={{ width: w, height: radius * 0.36, borderRadius: w / 2, backgroundColor: i < lit ? color || theme.on : 'rgba(255,255,255,0.30)' }} />
+          <View style={{ width: w, height: radius * 0.36, borderRadius: w / 2, backgroundColor: i < lit ? color || theme.on : theme.dim }} />
         </View>
       ))}
       <View style={[styles.mouth, { left: radius * 0.42, right: radius * 0.42 }]}>{children}</View>

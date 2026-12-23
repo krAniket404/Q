@@ -9,7 +9,7 @@ interface Props { icon: string; label: string; onPress: () => void; theme: Theme
 export default function RoundButton({ icon, label, onPress, theme, size = 48, disabled, onGlow, style }: Props) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} hitSlop={Math.max(0, (48 - size) / 2)}
-      style={({ pressed }) => [styles.btn, { width: size, height: size, borderRadius: size / 2, borderColor: theme.borderStrong, backgroundColor: onGlow ? 'rgba(255,255,255,0.10)' : theme.glassStrong, opacity: disabled ? 0.35 : pressed ? 0.6 : 1 }, style]}>
+      style={({ pressed }) => [styles.btn, { width: size, height: size, borderRadius: size / 2, borderColor: theme.borderStrong, backgroundColor: onGlow ? theme.overlay : theme.glassStrong, opacity: disabled ? 0.35 : pressed ? 0.6 : 1 }, style]}>
       <Icon name={icon} size={size > 40 ? 22 : 20} color={theme.textPrimary} />
     </Pressable>
   );

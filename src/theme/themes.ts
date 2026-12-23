@@ -20,13 +20,27 @@ export interface Theme {
   purple: string;
   on: string;      // gauges and switches
   shadow: string;
+  /** Dark or light room. Light themes keep dark text and pale glow cards. */
+  mode: 'dark' | 'light';
+  /** Bars and dots that are present but not the point. Too faint for text. */
+  dim: string;
+  /** Empty track behind a bar or gauge. */
+  unlit: string;
+  /** A soft fill and a thin line for small controls sitting on a glow card. */
+  overlay: string;
+  overlayLine: string;
+  /** Optional three-stop blend for the dusk glow. */
+  dusk?: [string, string, string];
   /** Optional card colours for this theme. Without them the default glows are used. */
   glows?: Record<Exclude<GlowName, 'dusk'>, Glow>;
   /** Brighter versions of those colours, for bars and dots on a dark panel. */
   tints?: Record<Exclude<GlowName, 'dusk'>, string>;
 }
 
-export const THEMES: { [key: string]: Theme } = {
+type Extras = 'mode' | 'dim' | 'unlit' | 'overlay' | 'overlayLine';
+const DARK_EXTRAS = { mode: 'dark' as const, dim: 'rgba(255,255,255,0.30)', unlit: 'rgba(255,255,255,0.14)', overlay: 'rgba(255,255,255,0.10)', overlayLine: 'rgba(255,255,255,0.22)' };
+
+const DARK: { [key: string]: Omit<Theme, Extras> } = {
   // Q Intelligence: near-black room, white type, smoky green glass. Colour lives in the glow cards (see glows.ts).
   q: {
     id: 'q',
@@ -46,86 +60,6 @@ export const THEMES: { [key: string]: Theme } = {
     danger: Palette.red,
     purple: Palette.silver,
     on: Palette.on,
-    shadow: '#000000',
-  },
-  azure: {
-    id: 'azure',
-    name: 'Azure Glass',
-    bg: '#060608',
-    accent: '#38BDF8',
-    secondary: '#E0E0E0',
-    textPrimary: '#FFFFFF',
-    textSecondary: '#A0A0B0',
-    glass: 'rgba(255,255,255,0.04)',
-    glassStrong: 'rgba(255,255,255,0.07)',
-    glassHighlight: 'rgba(255,255,255,0.2)',
-    border: 'rgba(255,255,255,0.08)',
-    borderStrong: 'rgba(255,255,255,0.12)',
-    success: '#10B981',
-    warning: '#F59E0B',
-    danger: '#EF4444',
-    purple: '#8B5CF6',
-    on: '#38BDF8',
-    shadow: '#000000',
-  },
-  emerald: {
-    id: 'emerald',
-    name: 'Royal Emerald',
-    bg: '#040806',
-    accent: '#10B981',
-    secondary: '#A0B0A0',
-    textPrimary: '#FFFFFF',
-    textSecondary: '#A0B0A0',
-    glass: 'rgba(16,185,129,0.04)',
-    glassStrong: 'rgba(16,185,129,0.07)',
-    glassHighlight: 'rgba(16,185,129,0.2)',
-    border: 'rgba(16,185,129,0.1)',
-    borderStrong: 'rgba(16,185,129,0.15)',
-    success: '#34D399',
-    warning: '#FBBF24',
-    danger: '#F87171',
-    purple: '#A78BFA',
-    on: '#10B981',
-    shadow: '#000000',
-  },
-  gold: {
-    id: 'gold',
-    name: 'Midnight Gold',
-    bg: '#080704',
-    accent: '#FBBF24',
-    secondary: '#B0A080',
-    textPrimary: '#FFFFFF',
-    textSecondary: '#B0A080',
-    glass: 'rgba(251,191,36,0.04)',
-    glassStrong: 'rgba(251,191,36,0.07)',
-    glassHighlight: 'rgba(251,191,36,0.2)',
-    border: 'rgba(251,191,36,0.1)',
-    borderStrong: 'rgba(251,191,36,0.15)',
-    success: '#10B981',
-    warning: '#F59E0B',
-    danger: '#EF4444',
-    purple: '#8B5CF6',
-    on: '#FBBF24',
-    shadow: '#000000',
-  },
-  amethyst: {
-    id: 'amethyst',
-    name: 'Amethyst',
-    bg: '#070408',
-    accent: '#8B5CF6',
-    secondary: '#A090B0',
-    textPrimary: '#FFFFFF',
-    textSecondary: '#A090B0',
-    glass: 'rgba(139,92,246,0.04)',
-    glassStrong: 'rgba(139,92,246,0.07)',
-    glassHighlight: 'rgba(139,92,246,0.2)',
-    border: 'rgba(139,92,246,0.1)',
-    borderStrong: 'rgba(139,92,246,0.15)',
-    success: '#10B981',
-    warning: '#F59E0B',
-    danger: '#EF4444',
-    purple: '#C084FC',
-    on: '#8B5CF6',
     shadow: '#000000',
   },
   // Haldi: turmeric gold on a warm black room. Card colours are remapped too, so every metric keeps its own colour.
@@ -245,3 +179,74 @@ export const THEMES: { [key: string]: Theme } = {
     shadow: '#000000',
   }
 };
+
+export const THEMES: { [key: string]: Theme } = Object.fromEntries(Object.entries(DARK).map(([id, t]) => [id, { ...DARK_EXTRAS, ...t }]));
+
+const LIGHT_EXTRAS = { mode: 'light' as const, dim: 'rgba(20,17,15,0.26)', unlit: 'rgba(20,17,15,0.11)', overlay: 'rgba(20,17,15,0.06)', overlayLine: 'rgba(20,17,15,0.16)', shadow: '#5B4A3A' };
+
+// Pale cards with dark text: a soft coloured rim, a near-white pool.
+const LIGHT_GLOWS: Record<Exclude<GlowName, 'dusk'>, Glow> = {
+  sage: { edge: '#BBDCC9', core: '#EDF7F1' },
+  orchid: { edge: '#EEBDD5', core: '#FBEBF3' },
+  cobalt: { edge: '#C0CFF1', core: '#EDF1FC' },
+  ember: { edge: '#F3C3B4', core: '#FCEDE8' },
+  plum: { edge: '#D2C3EE', core: '#F2EDFB' },
+  amber: { edge: '#F0D79E', core: '#FCF4DE' },
+  slate: { edge: '#C9D3E0', core: '#EFF2F7' },
+  teal: { edge: '#B2DFD8', core: '#E7F6F3' },
+};
+// Darker versions for a bar or dot on a pale panel (3:1 or better).
+const LIGHT_TINTS: Record<Exclude<GlowName, 'dusk'>, string> = {
+  sage: '#2E8A66', orchid: '#B83F82', cobalt: '#3F62C4', ember: '#C4492B', plum: '#7554C2', amber: '#A8710C', slate: '#53698A', teal: '#17877A',
+};
+
+const LIGHT: { [key: string]: Omit<Theme, 'shadow'> & { shadow?: string } } = {
+  q: {
+    ...LIGHT_EXTRAS, id: 'q', name: 'Q Intelligence',
+    bg: '#F6F4F0', accent: '#C93417', secondary: '#5B5650', textPrimary: '#14110F', textSecondary: '#5B5650',
+    glass: '#FFFFFF', glassStrong: '#E8E4DD', glassHighlight: '#D8D2C8',
+    border: 'rgba(20,17,15,0.10)', borderStrong: 'rgba(20,17,15,0.18)',
+    success: '#0E7C66', warning: '#8F6410', danger: '#B3361F', purple: '#5B5650', on: '#0A8F78',
+    glows: LIGHT_GLOWS, tints: LIGHT_TINTS, dusk: ['#F1DCE3', '#EBCFD9', '#E5C3D0'],
+  },
+  haldi: {
+    ...LIGHT_EXTRAS, id: 'haldi', name: 'Haldi',
+    bg: '#FBF5E6', accent: '#9A6400', secondary: '#6B5C3A', textPrimary: '#1E1708', textSecondary: '#625433',
+    glass: '#FFFDF6', glassStrong: '#EFE5CC', glassHighlight: '#E2D3AE',
+    border: 'rgba(30,23,8,0.10)', borderStrong: 'rgba(30,23,8,0.18)',
+    success: '#4C7A12', warning: '#9A6400', danger: '#B3361F', purple: '#7A4A78', on: '#C58A00',
+    glows: LIGHT_GLOWS, tints: LIGHT_TINTS, dusk: ['#F3E3D2', '#EDD6BE', '#E7CBAE'],
+  },
+  rani: {
+    ...LIGHT_EXTRAS, id: 'rani', name: 'Rani',
+    bg: '#FBF1F5', accent: '#C2185B', secondary: '#6B4A59', textPrimary: '#1F0A14', textSecondary: '#6B4A59',
+    glass: '#FFFAFC', glassStrong: '#F0DCE5', glassHighlight: '#E6C8D5',
+    border: 'rgba(31,10,20,0.10)', borderStrong: 'rgba(31,10,20,0.18)',
+    success: '#2F7D52', warning: '#8F6410', danger: '#B3361F', purple: '#7A3F8F', on: '#D81B6A',
+    glows: LIGHT_GLOWS, tints: LIGHT_TINTS, dusk: ['#F5DDE8', '#EFCFDF', '#E8C0D4'],
+  },
+  mor: {
+    ...LIGHT_EXTRAS, id: 'mor', name: 'Mor',
+    bg: '#EEF6F4', accent: '#0F7A70', secondary: '#45605C', textPrimary: '#08201D', textSecondary: '#45605C',
+    glass: '#FAFFFE', glassStrong: '#D9EAE6', glassHighlight: '#C3DDD7',
+    border: 'rgba(8,32,29,0.10)', borderStrong: 'rgba(8,32,29,0.18)',
+    success: '#1F7A52', warning: '#8F6410', danger: '#B3361F', purple: '#6A4C9C', on: '#14A090',
+    glows: LIGHT_GLOWS, tints: LIGHT_TINTS, dusk: ['#E2EDEA', '#D6E6E2', '#C9DFDA'],
+  },
+  none: {
+    ...LIGHT_EXTRAS, id: 'none', name: 'None (Monochrome)',
+    bg: '#F7F7F5', accent: '#14110F', secondary: '#6B6B68', textPrimary: '#14110F', textSecondary: '#5F5F5C',
+    glass: '#FFFFFF', glassStrong: '#E9E9E6', glassHighlight: '#D9D9D5',
+    border: 'rgba(20,17,15,0.09)', borderStrong: 'rgba(20,17,15,0.16)',
+    success: '#14110F', warning: '#14110F', danger: '#B3361F', purple: '#14110F', on: '#14110F',
+  },
+};
+export const LIGHT_THEMES: { [key: string]: Theme } = Object.fromEntries(Object.entries(LIGHT).map(([id, t]) => [id, { shadow: '#5B4A3A', ...t } as Theme]));
+
+export type Appearance = 'dark' | 'light' | 'system';
+/** The theme to draw with: the chosen colours in a dark or light room. An unknown or removed id falls back to the default. */
+export function themeFor(id: string | undefined, appearance: Appearance, systemIsDark: boolean): Theme {
+  const light = appearance === 'light' || (appearance === 'system' && !systemIsDark);
+  const key = id && THEMES[id] ? id : 'q';
+  return light ? LIGHT_THEMES[key] : THEMES[key];
+}

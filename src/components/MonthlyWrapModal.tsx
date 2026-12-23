@@ -7,7 +7,7 @@ import Money from './ui/Money';
 import Text from './ui/Text';
 import { GlowName, glowStyle } from '../theme/glows';
 import { Theme } from '../theme/themes';
-import { TypeScale, UNLIT } from '../theme/tokens';
+import { TypeScale } from '../theme/tokens';
 
 const { width } = Dimensions.get('window');
 
@@ -94,7 +94,7 @@ export default function MonthlyWrapModal({ visible, onClose, scores, wrapData, t
       <Pressable style={[styles.container, glowStyle(slide.glow, C, '50% 52%', '70% 58%')]} onPress={handlePress}>
         <View style={styles.progress} pointerEvents="none">
           {SLIDES.map((_, i) => (
-            <View key={i} style={[styles.bar, { backgroundColor: UNLIT }]}>
+            <View key={i} style={[styles.bar, { backgroundColor: C.unlit }]}>
               <Animated.View style={{ height: '100%', backgroundColor: C.textPrimary, width: i < activeSlide ? '100%' : i === activeSlide ? progressAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) : '0%' }} />
             </View>
           ))}

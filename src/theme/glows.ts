@@ -16,9 +16,10 @@ const GLOWS: Record<GlowName, Glow> = {
   teal: { edge: '#2F6E6A', core: '#021212' },
 };
 const GREY: Glow = { edge: '#55585A', core: '#070708' };
+const GREY_LIGHT: Glow = { edge: '#DCDCD8', core: '#F4F4F2' };
 
 /** Colour is identity here (a theme may bring its own set; the dusk blend stays shared), not status: each metric keeps its glow on every screen. The monochrome theme stays grey. */
-export const glowFor = (name: GlowName, theme: Theme): Glow => (theme.id === 'none' ? GREY : (name !== 'dusk' && theme.glows?.[name]) || GLOWS[name]);
+export const glowFor = (name: GlowName, theme: Theme): Glow => (name === 'dusk' && theme.dusk && theme.id !== 'none' ? { edge: theme.dusk[1], core: theme.dusk[1] } : theme.id === 'none' ? (theme.mode === 'light' ? GREY_LIGHT : GREY) : (name !== 'dusk' && theme.glows?.[name]) || GLOWS[name]);
 export const GLOW_NAMES = Object.keys(GLOWS) as GlowName[];
 
 /** The dark pool. `at` moves it, for example behind a chart. Several soft stops: two alone look like a spotlight. */
@@ -31,7 +32,7 @@ export function glowStyle(name: GlowName, theme: Theme, at?: string, size?: stri
   const blend = name === 'dusk' && theme.id !== 'none';
   return {
     backgroundColor: g.edge,
-    experimental_backgroundImage: blend ? `linear-gradient(100deg, ${DUSK[0]} 0%, ${DUSK[1]} 50%, ${DUSK[2]} 100%)` : pool(g.core, at, size),
+    experimental_backgroundImage: blend ? `linear-gradient(100deg, ${(theme.dusk || DUSK)[0]} 0%, ${(theme.dusk || DUSK)[1]} 50%, ${(theme.dusk || DUSK)[2]} 100%)` : pool(g.core, at, size),
   };
 }
 export const DUSK = ['#4D4358', '#77505F', '#965863'];

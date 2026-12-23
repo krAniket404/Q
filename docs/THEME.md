@@ -32,3 +32,11 @@ Glows use `experimental_backgroundImage`, which is built into React Native. It i
 ## Fonts
 
 Nunito in four static weights (SIL OFL, see `NUNITO_LICENSE.txt`), cut from the full family because the usual web download has no rupee sign. Files are in `android/app/src/main/res/font` and are registered by name in `MainApplication.kt`; without that, Android silently uses the system font. A new font needs a native rebuild. iOS needs the same .ttf files in the Xcode target and `UIAppFonts` in Info.plist. That is not done, so iOS falls back to the system font.
+
+## Dark and light
+
+Five palettes: Q Intelligence (default), Haldi, Rani, Mor and Monochrome. Each has a dark and a light version (`THEMES` and `LIGHT_THEMES` in `src/theme/themes.ts`). The choice is two settings: the palette and the appearance (Dark, Light, or Match phone), both in More → Appearance. `themeFor(id, appearance, systemIsDark)` picks the one to draw with, and an unknown or removed id falls back to Q Intelligence.
+
+Light cards are pale (soft coloured rim, near-white pool) with dark type, so components keep using `theme.textPrimary` everywhere. Anything that was white on a dark card now reads from the theme: `dim`, `unlit`, `overlay`, `overlayLine`. Do not hard-code white or `rgba(255,255,255,...)` in a component. `__tests__/LightMode.test.ts` checks contrast for every palette in both modes.
+
+The sign-in screens are still always dark.

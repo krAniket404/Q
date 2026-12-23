@@ -15,7 +15,7 @@ export function Coin({ size, style }: { size: number; style?: StyleProp<ViewStyl
 
 /** Faint diagonal light behind the coin, fading out downwards. Full-bleed: put it first inside a positioned parent. */
 export function Beams({ theme, height = 460 }: { theme: Theme; height?: number }) {
-  if (theme.id !== 'q') { return null; }
+  if (theme.id !== 'q' || theme.mode !== 'dark') { return null; }
   return (
     <View pointerEvents="none" style={[styles.beams, { height, experimental_backgroundImage: BEAMS }]}>
       <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: `linear-gradient(180deg, ${theme.bg}00 20%, ${theme.bg} 92%)` }]} />

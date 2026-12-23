@@ -29,7 +29,7 @@ import { ForecastDetail, GoalsDetail, HABITS, RepeatsDetail, StreaksDetail, Subs
 import { DEFAULT_PINS, HOME_CARDS, LAYOUT_VERSION, pinsFromSaved } from './src/lib/homeCards';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  StyleSheet, View, PermissionsAndroid, Alert, NativeModules, StatusBar, AppState, ActivityIndicator, ScrollView,
+  StyleSheet, View, PermissionsAndroid, Alert, NativeModules, StatusBar, useColorScheme, AppState, ActivityIndicator, ScrollView,
   RefreshControl, Vibration, LayoutAnimation, UIManager, Platform, DeviceEventEmitter, Linking
 } from 'react-native';
 import { parseBankSMS, ParsedTransaction } from './src/lib/smsParser';
@@ -54,7 +54,7 @@ import ConsentScreen from './src/screens/ConsentScreen';
 import NewPasswordScreen from './src/screens/NewPasswordScreen';
 import { handleAuthUrl } from './src/lib/authLink';
 import { CONSENT_KEY, consentIsCurrent, consentRecord } from './src/lib/legal';
-import { THEMES } from './src/theme/themes';
+import { Appearance, themeFor } from './src/theme/themes';
 
 const { SmsModule } = NativeModules;
 const STORAGE_KEY = 'centiq_state_v1';
@@ -106,11 +106,13 @@ export default function App() {
   const [pinnedFeatures, setPinnedFeatures] = useState<string[]>(DEFAULT_PINS);
   const [merchantMap, setMerchantMap] = useState<{[key: string]: string}>({});
   const [currentThemeId, setCurrentThemeId] = useState('q');
+  const [appearance, setAppearance] = useState<Appearance>('dark');
+  const systemIsDark = useColorScheme() !== 'light';
   const [isBiometricEnabled, setIsBiometricEnabled] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  const theme = THEMES[currentThemeId] || THEMES.q;
+  const theme = themeFor(currentThemeId, appearance, systemIsDark);
   const C = theme; // Backward compatibility for existing UI
 
   const [morningBriefing, setMorningBriefing] = useState<string | null>(null);
@@ -713,6 +715,7 @@ export default function App() {
       setPinnedFeatures(pinsFromSaved(parsed));
       if (parsed.merchantMap) setMerchantMap(parsed.merchantMap);
       if (parsed.currentThemeId) setCurrentThemeId(parsed.currentThemeId);
+      if (parsed.appearance === 'dark' || parsed.appearance === 'light' || parsed.appearance === 'system') setAppearance(parsed.appearance);
       if (parsed.isBiometricEnabled) setIsBiometricEnabled(parsed.isBiometricEnabled);
 
       if (Array.isArray(parsed.transactions)) {
@@ -751,6 +754,7 @@ export default function App() {
       layoutVersion: LAYOUT_VERSION,
       merchantMap: overrides.merchantMap ?? merchantMap,
       currentThemeId: overrides.currentThemeId ?? currentThemeId,
+      appearance: overrides.appearance ?? appearance,
       isBiometricEnabled: overrides.isBiometricEnabled ?? isBiometricEnabled,
     };
     try { await SmsModule.saveData(STORAGE_KEY, JSON.stringify(payload)); } catch (e) {}
@@ -1431,7 +1435,7 @@ export default function App() {
   if (!hasPermission) {
     return (
       <View style={[styles.screen, { backgroundColor: theme.bg }]}>
-        <StatusBar barStyle="light-content" backgroundColor={theme.bg} />
+        <StatusBar barStyle={theme.mode === 'light' ? 'dark-content' : 'light-content'} backgroundColor={theme.bg} />
         <View style={styles.bleed}><Beams theme={theme} /></View>
         <View style={styles.onboarding}>
           <Coin size={230} style={styles.onboardingCoin} />
@@ -1493,7 +1497,7 @@ export default function App() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.bg} />
+      <StatusBar barStyle={theme.mode === 'light' ? 'dark-content' : 'light-content'} backgroundColor={theme.bg} />
       {activeTab === 'dashboard' ? <View style={styles.bleed} pointerEvents="none"><Beams theme={theme} /></View> : null}
 
       {isLocked && (
@@ -1568,6 +1572,8 @@ export default function App() {
           togglePin={togglePin}
           currentThemeId={currentThemeId}
           setTheme={(id) => { setCurrentThemeId(id); saveState({ currentThemeId: id }); }}
+          appearance={appearance}
+          setAppearance={(a) => { setAppearance(a); saveState({ appearance: a }); }}
           isBiometricEnabled={isBiometricEnabled}
           setIsBiometricEnabled={(v) => { setIsBiometricEnabled(v); saveState({ isBiometricEnabled: v }); }}
           theme={theme}
