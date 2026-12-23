@@ -45,7 +45,7 @@ export interface CustomRow { id: string; name: string; rule: string; days: numbe
 
 export interface CheckinView { streak: number; best: number; line: string; checkedToday: boolean; canCheckIn: boolean; next: number; onCheckIn: () => void }
 
-export function StreaksDetail({ active, days, onManage, onCreate, custom = [], checkin, theme }: Base & { active: Record<string, number>; days: Record<string, number>; onManage: () => void; onCreate?: () => void; custom?: CustomRow[]; checkin?: CheckinView }) {
+export function StreaksDetail({ active, days, onManage, onCreate, onFriend, custom = [], checkin, theme }: Base & { active: Record<string, number>; days: Record<string, number>; onManage: () => void; onCreate?: () => void; onFriend?: () => void; custom?: CustomRow[]; checkin?: CheckinView }) {
   const shown = HABITS.filter(h => active[h.id]);
   const none = shown.length === 0 && custom.length === 0;
   return (
@@ -71,8 +71,9 @@ export function StreaksDetail({ active, days, onManage, onCreate, custom = [], c
         <Row key={h.id} title={h.name} sub={h.rule} theme={theme} last={i === shown.length - 1}
           right={<Text style={[styles.small, { color: theme.textSecondary }]}><Money size={26} rupee={false} theme={theme}>{days[h.id] || 0}</Money> {days[h.id] === 1 ? 'day' : 'days'}</Text>} />
       ))}
+      {onFriend ? <Button label="Friend challenge" accessibilityLabel="Friend challenge" onPress={onFriend} theme={theme} style={styles.action} /> : null}
       {onCreate ? <Button label="Make your own" accessibilityLabel="Make your own streak" onPress={onCreate} theme={theme} style={styles.action} /> : null}
-      <Button label="Choose habits" accessibilityLabel="Manage streaks" kind={onCreate ? 'ghost' : 'primary'} onPress={onManage} theme={theme} style={styles.action} />
+      <Button label="Choose habits" accessibilityLabel="Manage streaks" kind={onCreate || onFriend ? 'ghost' : 'primary'} onPress={onManage} theme={theme} style={styles.action} />
     </View>
   );
 }

@@ -21,6 +21,7 @@ import CardPicker from './src/components/home/CardPicker';
 import SortPayees from './src/components/SortPayees';
 import { categoryFor, isNamed, unsortedPayees } from './src/lib/categorizer';
 import InsightCards, { Insight } from './src/components/home/InsightCards';
+import FriendChallengeSheet from './src/components/home/FriendChallengeSheet';
 import CustomStreakSheet from './src/components/home/CustomStreakSheet';
 import { addCheckin, checkinLine, evaluateCheckins, pendingToday, sanitizeCheckins } from './src/lib/checkin';
 import { CustomStreak, MAX_CUSTOM, describeRule, evaluateStreak, sanitizeStreaks } from './src/lib/streaks';
@@ -91,6 +92,7 @@ export default function App() {
   const [showStreakModal, setShowStreakModal] = useState(false);
   const [checkins, setCheckins] = useState<string[]>([]);
   const [customStreaks, setCustomStreaks] = useState<CustomStreak[]>([]);
+  const [showFriend, setShowFriend] = useState(false);
   const [showCustomStreak, setShowCustomStreak] = useState(false);
   const [openTile, setOpenTile] = useState<string | null>(null);   // the Home tile whose details are open
   const [showCardPicker, setShowCardPicker] = useState(false);
@@ -1472,7 +1474,7 @@ export default function App() {
     subs: () => <SubscriptionsDetail items={recurringCharges.knownSubscriptions} total={recurringCharges.totalSubsCost} theme={theme} />,
     forecast: () => <ForecastDetail forecast={monthForecast} risk={monthlyForecast.overspendRisk} level={monthlyForecast.riskLevel} color={monthlyForecast.riskColor} theme={theme} />,
     goals: () => <GoalsDetail goals={goals} onNew={leaveTileFor(() => setShowAddGoalModal(true))} onDeposit={id => leaveTileFor(() => setDepositGoalId(id))()} theme={theme} />,
-    streaks: () => <StreaksDetail active={activeStreaks} days={streakData} onManage={leaveTileFor(() => setShowStreakModal(true))} onCreate={leaveTileFor(() => setShowCustomStreak(true))}
+    streaks: () => <StreaksDetail active={activeStreaks} days={streakData} onManage={leaveTileFor(() => setShowStreakModal(true))} onCreate={leaveTileFor(() => setShowCustomStreak(true))} onFriend={leaveTileFor(() => setShowFriend(true))}
       checkin={{ streak: checkinStatus.streak, best: checkinStatus.best, line: checkinLine(checkinStatus, pendingNow), checkedToday: checkinStatus.checkedToday, canCheckIn: pendingNow === 0, next: checkinStatus.next, onCheckIn: doCheckIn }}
       custom={customStatus.map(({ s, st }) => ({ id: s.id, name: s.name, rule: describeRule(s), days: st.days, goalDays: s.goalDays, passes: st.passes, onRemove: () => removeCustomStreak(s.id) }))} theme={theme} />,
     vault: () => <WaitDetail items={pendingPurchases} onAdd={leaveTileFor(() => setShowPauseModal(true))} onResolve={resolvePurchase} theme={theme} />,
@@ -1628,6 +1630,7 @@ export default function App() {
         </ScrollView>
       </Sheet>
 
+      <FriendChallengeSheet visible={showFriend} onClose={() => setShowFriend(false)} me={session?.uid ?? null} transactions={transactions} emergencyIds={emergencyTxnIds} theme={theme} />
       <CustomStreakSheet visible={showCustomStreak} onClose={() => setShowCustomStreak(false)} onSave={addCustomStreak} theme={theme} />
 
       <WowModal visible={showWowModal} onClose={() => setShowWowModal(false)} transactions={transactions} scores={scores} recurringCharges={recurringCharges} monthlyForecast={monthlyForecast} theme={theme} />
