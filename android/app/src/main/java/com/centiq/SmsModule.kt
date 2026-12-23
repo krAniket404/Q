@@ -82,7 +82,11 @@ class SmsModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaMod
         try {
             android.util.Log.d("SmsModule", "Saving data for key: $key (length: ${value.length})")
             val prefs = reactApplicationContext.getSharedPreferences("centiq_prefs", Context.MODE_PRIVATE)
-            val success = prefs.edit().putString(key, value).commit() // Use commit() for immediate write confirmation in debug
+            // Encrypted with a Keystore key. If the Keystore itself fails on some phone, keep working rather than lose the user's data.
+            val stored = if (SecureStore.shouldEncrypt(key)) {
+                try { SecureStore.encrypt(value) } catch (e: Exception) { android.util.Log.e("SmsModule", "Encrypt failed for $key: ${e.message}"); value }
+            } else value
+            val success = prefs.edit().putString(key, stored).commit() // Use commit() for immediate write confirmation in debug
             if (success) {
                 promise.resolve(true)
             } else {
@@ -100,7 +104,7 @@ class SmsModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaMod
         try {
             android.util.Log.d("SmsModule", "Loading data for key: $key")
             val prefs = reactApplicationContext.getSharedPreferences("centiq_prefs", Context.MODE_PRIVATE)
-            val data = prefs.getString(key, null)
+            val data = prefs.getString(key, null)?.let { if (SecureStore.shouldEncrypt(key)) SecureStore.decrypt(it) else it }
             android.util.Log.d("SmsModule", "Data loaded for key: $key (found: ${data != null})")
             promise.resolve(data)
         } catch (e: Exception) {
