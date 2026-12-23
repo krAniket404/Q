@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { resilient } from './net';
 
 /**
  * Who gets Q Pro (AI Coach, Liberal mode, deeper insights).
@@ -34,7 +35,7 @@ export function entitlementFrom(profile: ProfileRow | null, now: Date = new Date
 
 export async function loadEntitlement(userId: string): Promise<Entitlement> {
   try {
-    const { data, error } = await supabase.from('profiles').select('subscription_status,trial_end_date').eq('id', userId).maybeSingle();
+    const { data, error } = await resilient(() => supabase.from('profiles').select('subscription_status,trial_end_date').eq('id', userId).maybeSingle());
     if (error) return entitlementFrom(null);
     return entitlementFrom(data as ProfileRow | null);
   } catch {

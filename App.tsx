@@ -14,6 +14,7 @@ import ThemeVeil, { veil } from './src/components/ui/ThemeVeil';
 import { Entitlement, entitlementFrom, loadEntitlement } from './src/lib/entitlement';
 import PaywallScreen from './src/screens/PaywallScreen';
 import Panel from './src/components/ui/Panel';
+import { resilient } from './src/lib/net';
 import { deleteAccount } from './src/lib/account';
 import { keptSummary } from './src/lib/kept';
 import HomeHeader from './src/components/home/HomeHeader';
@@ -1116,13 +1117,13 @@ export default function App() {
           type: t.type || 'debit'
         }));
 
-        await supabase.from('transactions').upsert(supaPayload, { ignoreDuplicates: true });
+        await resilient(() => supabase.from('transactions').upsert(supaPayload, { ignoreDuplicates: true }));
       }
 
-      await supabase.from('profiles').upsert({
+      await resilient(() => supabase.from('profiles').upsert({
         id: userId,
         mode: mode || 'liberal'
-      }, { onConflict: 'id' });
+      }, { onConflict: 'id' }));
 
       console.log(`[Backend] Supabase Cloud sync complete ✅`);
     } catch (e) {
