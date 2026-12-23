@@ -1408,10 +1408,11 @@ export default function App() {
 
   const turnOffLock = () => { setIsLocked(false); setIsBiometricEnabled(false); saveState({ isBiometricEnabled: false }); };
 
-  // The wait is one steady light on the app's own background: no words to appear and vanish, so nothing moves when the app is ready.
-  const waiting = (_title?: string, _sub?: string) => (
-    <View style={[styles.screen, styles.centered, { backgroundColor: theme.bg }]} accessibilityLabel="Loading Q" accessibilityRole="progressbar">
-      <Orb size={150} theme={theme} />
+  const waiting = (title?: string, sub?: string) => (
+    <View style={[styles.screen, styles.centered, { backgroundColor: theme.bg }]}>
+      <QCore state="analyzing" size={132} theme={theme} />
+      {title ? <Text style={[styles.lead, { color: theme.textPrimary, marginTop: 28 }]}>{title}</Text> : null}
+      {sub ? <Text style={[styles.body, { color: theme.textSecondary, marginTop: 6 }]}>{sub}</Text> : null}
     </View>
   );
 
@@ -1589,7 +1590,7 @@ export default function App() {
       <CardPicker visible={showCardPicker} onClose={() => setShowCardPicker(false)} pinned={pinnedFeatures} onToggle={togglePin} theme={theme} />
 
       <Sheet visible={showBriefing} onClose={() => setShowBriefing(false)} title="Today" theme={theme}>
-        {isFetchingBriefing ? <View style={{ minHeight: 140, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={theme.textSecondary} /></View> : (
+        {isFetchingBriefing ? <ActivityIndicator color={theme.textSecondary} style={{ marginVertical: 24 }} /> : (
           <>
             <Text style={[styles.body, { color: theme.textPrimary }]}>{morningBriefing}</Text>
             {morningQuote ? (
