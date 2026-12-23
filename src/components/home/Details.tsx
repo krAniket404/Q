@@ -43,11 +43,21 @@ export const HABITS: { id: string; name: string; rule: string }[] = [
 
 export interface CustomRow { id: string; name: string; rule: string; days: number; goalDays?: number; passes: number; onRemove: () => void }
 
-export function StreaksDetail({ active, days, onManage, onCreate, custom = [], theme }: Base & { active: Record<string, number>; days: Record<string, number>; onManage: () => void; onCreate?: () => void; custom?: CustomRow[] }) {
+export interface CheckinView { streak: number; best: number; line: string; checkedToday: boolean; canCheckIn: boolean; next: number; onCheckIn: () => void }
+
+export function StreaksDetail({ active, days, onManage, onCreate, custom = [], checkin, theme }: Base & { active: Record<string, number>; days: Record<string, number>; onManage: () => void; onCreate?: () => void; custom?: CustomRow[]; checkin?: CheckinView }) {
   const shown = HABITS.filter(h => active[h.id]);
   const none = shown.length === 0 && custom.length === 0;
   return (
     <View>
+      {checkin ? (
+        <View>
+          <Row title="Daily check-in" sub={checkin.line} theme={theme} last={false}
+            right={<Text style={[styles.small, { color: theme.textSecondary }]}><Money size={26} rupee={false} theme={theme}>{checkin.streak}</Money> {checkin.streak === 1 ? 'day' : 'days'}</Text>} />
+          {!checkin.checkedToday ? <Button label="Check in" accessibilityLabel="Check in for today" onPress={checkin.onCheckIn} disabled={!checkin.canCheckIn} theme={theme} style={styles.action} /> : null}
+          <Text style={[styles.small, { color: theme.textSecondary, marginVertical: 8 }]}>Best {checkin.best} · next goal {checkin.next} days</Text>
+        </View>
+      ) : null}
       {none ? <Empty theme={theme}>Choose a habit to break, or make your own streak, and Q counts the days.</Empty> : null}
       {custom.map((c, i) => (
         <View key={c.id}>
