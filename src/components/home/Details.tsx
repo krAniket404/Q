@@ -41,15 +41,28 @@ export const HABITS: { id: string; name: string; rule: string }[] = [
   { id: 'coffee', name: 'Coffee', rule: 'No cafes' },
 ];
 
-export function StreaksDetail({ active, days, onManage, theme }: Base & { active: Record<string, number>; days: Record<string, number>; onManage: () => void }) {
+export interface CustomRow { id: string; name: string; rule: string; days: number; goalDays?: number; passes: number; onRemove: () => void }
+
+export function StreaksDetail({ active, days, onManage, onCreate, custom = [], theme }: Base & { active: Record<string, number>; days: Record<string, number>; onManage: () => void; onCreate?: () => void; custom?: CustomRow[] }) {
   const shown = HABITS.filter(h => active[h.id]);
+  const none = shown.length === 0 && custom.length === 0;
   return (
     <View>
-      {shown.length === 0 ? <Empty theme={theme}>Choose a habit to break and Q counts the days.</Empty> : shown.map((h, i) => (
+      {none ? <Empty theme={theme}>Choose a habit to break, or make your own streak, and Q counts the days.</Empty> : null}
+      {custom.map((c, i) => (
+        <View key={c.id}>
+          <Row title={c.name} theme={theme} last={false}
+            sub={`${c.rule}${c.goalDays ? ` · goal ${c.goalDays} days` : ''}${c.passes ? ' · 1 free pass' : ''}`}
+            right={<Text style={[styles.small, { color: theme.textSecondary }]}><Money size={26} rupee={false} theme={theme}>{c.days}</Money> {c.days === 1 ? 'day' : 'days'}</Text>} />
+          <Button label="Remove" accessibilityLabel={`Remove ${c.name}`} kind="text" onPress={c.onRemove} theme={theme} color={theme.textSecondary} style={{ alignSelf: 'flex-start' }} />
+        </View>
+      ))}
+      {shown.map((h, i) => (
         <Row key={h.id} title={h.name} sub={h.rule} theme={theme} last={i === shown.length - 1}
           right={<Text style={[styles.small, { color: theme.textSecondary }]}><Money size={26} rupee={false} theme={theme}>{days[h.id] || 0}</Money> {days[h.id] === 1 ? 'day' : 'days'}</Text>} />
       ))}
-      <Button label="Choose habits" accessibilityLabel="Manage streaks" onPress={onManage} theme={theme} style={styles.action} />
+      {onCreate ? <Button label="Make your own" accessibilityLabel="Make your own streak" onPress={onCreate} theme={theme} style={styles.action} /> : null}
+      <Button label="Choose habits" accessibilityLabel="Manage streaks" kind={onCreate ? 'ghost' : 'primary'} onPress={onManage} theme={theme} style={styles.action} />
     </View>
   );
 }

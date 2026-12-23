@@ -21,6 +21,8 @@ import CardPicker from './src/components/home/CardPicker';
 import SortPayees from './src/components/SortPayees';
 import { categoryFor, isNamed, unsortedPayees } from './src/lib/categorizer';
 import InsightCards, { Insight } from './src/components/home/InsightCards';
+import CustomStreakSheet from './src/components/home/CustomStreakSheet';
+import { CustomStreak, MAX_CUSTOM, describeRule, evaluateStreak, sanitizeStreaks } from './src/lib/streaks';
 import { ForecastDetail, GoalsDetail, HABITS, RepeatsDetail, StreaksDetail, SubscriptionsDetail, WaitDetail } from './src/components/home/Details';
 import { DEFAULT_PINS, HOME_CARDS, LAYOUT_VERSION, pinsFromSaved } from './src/lib/homeCards';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -86,6 +88,8 @@ export default function App() {
   const [pauseAmount, setPauseAmount] = useState('');
   const [activeStreaks, setActiveStreaks] = useState<Record<string, number>>({});
   const [showStreakModal, setShowStreakModal] = useState(false);
+  const [customStreaks, setCustomStreaks] = useState<CustomStreak[]>([]);
+  const [showCustomStreak, setShowCustomStreak] = useState(false);
   const [openTile, setOpenTile] = useState<string | null>(null);   // the Home tile whose details are open
   const [showCardPicker, setShowCardPicker] = useState(false);
   const [morningQuote, setMorningQuote] = useState<string | null>(null);
@@ -698,6 +702,7 @@ export default function App() {
             setActiveStreaks(parsed.activeStreaks);
         }
       }
+      if (parsed.customStreaks) setCustomStreaks(sanitizeStreaks(parsed.customStreaks));
       if (parsed.manualCategories) setManualCategories(parsed.manualCategories);
       if (parsed.emergencyTxnIds) setEmergencyTxnIds(parsed.emergencyTxnIds);
       setPinnedFeatures(pinsFromSaved(parsed));
@@ -733,6 +738,7 @@ export default function App() {
       transactions: overrides.transactions ?? transactions,
       scores: overrides.scores ?? scores,
       activeStreaks: overrides.activeStreaks ?? activeStreaks,
+      customStreaks: overrides.customStreaks ?? customStreaks,
       manualCategories: overrides.manualCategories ?? manualCategories,
       emergencyTxnIds: overrides.emergencyTxnIds ?? emergencyTxnIds,
       pinnedFeatures: overrides.pinnedFeatures ?? pinnedFeatures,
@@ -1373,6 +1379,17 @@ export default function App() {
     saveState({ activeStreaks: updated });
   };
 
+  const customStatus = useMemo(() => customStreaks.map(s => ({ s, st: evaluateStreak(s, transactions, { emergencyIds: emergencyTxnIds }) })), [customStreaks, transactions, emergencyTxnIds]);
+  const addCustomStreak = (s: CustomStreak) => {
+    if (customStreaks.length >= MAX_CUSTOM) { Alert.alert('That is plenty', `You can run ${MAX_CUSTOM} streaks at once. Remove one to add another.`); return; }
+    const updated = [...customStreaks, s];
+    setCustomStreaks(updated); saveState({ customStreaks: updated }); setShowCustomStreak(false); triggerHaptic(50);
+  };
+  const removeCustomStreak = (id: string) => Alert.alert('Remove this streak?', 'Q stops counting it.', [
+    { text: 'Keep', style: 'cancel' },
+    { text: 'Remove', style: 'destructive', onPress: () => { const updated = customStreaks.filter(c => c.id !== id); setCustomStreaks(updated); saveState({ customStreaks: updated }); } },
+  ]);
+
   const turnOffLock = () => { setIsLocked(false); setIsBiometricEnabled(false); saveState({ isBiometricEnabled: false }); };
 
   const waiting = (title?: string, sub?: string) => (
@@ -1423,7 +1440,7 @@ export default function App() {
   if (!mode) { return waiting(); }
 
   const money = (v: number) => Math.round(v).toLocaleString('en-IN');
-  const habitDays = Object.keys(activeStreaks).map(id => streakData[id] || 0);
+  const habitDays = [...Object.keys(activeStreaks).map(id => streakData[id] || 0), ...customStatus.map(c => c.st.days)];
   const bestStreak = Math.max(0, ...habitDays);
   const saved = goals.reduce((sum, g) => sum + (Number(g.current) || 0), 0);
   // Each metric keeps its own glow everywhere. `value` is the one number on the tile.
@@ -1444,7 +1461,8 @@ export default function App() {
     subs: () => <SubscriptionsDetail items={recurringCharges.knownSubscriptions} total={recurringCharges.totalSubsCost} theme={theme} />,
     forecast: () => <ForecastDetail forecast={monthForecast} risk={monthlyForecast.overspendRisk} level={monthlyForecast.riskLevel} color={monthlyForecast.riskColor} theme={theme} />,
     goals: () => <GoalsDetail goals={goals} onNew={leaveTileFor(() => setShowAddGoalModal(true))} onDeposit={id => leaveTileFor(() => setDepositGoalId(id))()} theme={theme} />,
-    streaks: () => <StreaksDetail active={activeStreaks} days={streakData} onManage={leaveTileFor(() => setShowStreakModal(true))} theme={theme} />,
+    streaks: () => <StreaksDetail active={activeStreaks} days={streakData} onManage={leaveTileFor(() => setShowStreakModal(true))} onCreate={leaveTileFor(() => setShowCustomStreak(true))}
+      custom={customStatus.map(({ s, st }) => ({ id: s.id, name: s.name, rule: describeRule(s), days: st.days, goalDays: s.goalDays, passes: st.passes, onRemove: () => removeCustomStreak(s.id) }))} theme={theme} />,
     vault: () => <WaitDetail items={pendingPurchases} onAdd={leaveTileFor(() => setShowPauseModal(true))} onResolve={resolvePurchase} theme={theme} />,
     repetitive: () => <RepeatsDetail items={recurringCharges.repetitivePayments} total={recurringCharges.totalRepetitiveCost} theme={theme} />,
     persona: () => <PersonaCard persona={behavioralProfile.persona} theme={theme} />,
@@ -1597,6 +1615,8 @@ export default function App() {
           })}
         </ScrollView>
       </Sheet>
+
+      <CustomStreakSheet visible={showCustomStreak} onClose={() => setShowCustomStreak(false)} onSave={addCustomStreak} theme={theme} />
 
       <WowModal visible={showWowModal} onClose={() => setShowWowModal(false)} transactions={transactions} scores={scores} recurringCharges={recurringCharges} monthlyForecast={monthlyForecast} theme={theme} />
       <MonthlyWrapModal visible={showMonthlyWrap} onClose={() => setShowMonthlyWrap(false)} scores={scores} wrapData={monthlyWrapData} theme={theme} />
