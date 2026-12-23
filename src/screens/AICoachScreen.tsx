@@ -231,7 +231,7 @@ export default function AICoachScreen({ transactions, scores, theme }: Props) {
       {messages.length === 0 ? (
         <ScrollView style={styles.fill} contentContainerStyle={styles.start} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Reveal index={0}>
-            <Orb size={84} theme={theme} style={styles.coin} />
+            <Orb size={84} reach={1.7} theme={theme} style={styles.coin} />
             <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>Ask Q why.</Text>
             <Text style={[styles.body, { color: theme.textSecondary }]}>It knows your spending, and it will be honest about it.</Text>
           </Reveal>
@@ -308,7 +308,8 @@ const styles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, minHeight: 44 },
   start: { paddingBottom: 24 },
-  coin: { marginLeft: 6, marginBottom: 28 },
+  // The scroll view clips whatever sticks out of it, so the glow gets room on the left and top instead of being cut off.
+  coin: { marginLeft: 36, marginTop: 34, marginBottom: 28 },
   title: { fontSize: TypeScale.title, lineHeight: 42, marginTop: 14, marginBottom: 4 },
   body: { fontSize: TypeScale.body, lineHeight: 24 },
   small: { fontSize: TypeScale.micro, lineHeight: 19 },

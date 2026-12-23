@@ -83,3 +83,9 @@ test('the Q is the logo artwork, centred and well inside the orb', () => {
   expect(Math.abs(g.left + g.width / 2 - 75)).toBeLessThan(1);
   expect(g.height / g.width).toBeCloseTo(384 / 290, 2);   // never stretched
 });
+
+test('a parent that clips can ask for a smaller haze, and the default is unchanged', () => {
+  const widest = (el: React.ReactElement) => Math.max(...mount(el).root.findAll(n => typeof n.props.style === 'object' && !Array.isArray(n.props.style) ? false : true).flatMap(n => [].concat(n.props.style as any).flat(5)).map((st: any) => (st && st.width) || 0));
+  expect(widest(<Orb size={100} />)).toBe(250);
+  expect(widest(<Orb size={100} reach={1.7} />)).toBe(170);
+});

@@ -63,13 +63,13 @@ export function QMark({ size, color }: { size: number; color: string; glow?: boo
   );
 }
 
-interface Props { size: number; theme?: Theme; style?: StyleProp<ViewStyle>; /** Breathes slowly. Off for reduced motion. */ live?: boolean; /** The letter Q at the centre. */ mark?: boolean }
+interface Props { size: number; theme?: Theme; style?: StyleProp<ViewStyle>; /** Breathes slowly. Off for reduced motion. */ live?: boolean; /** The letter Q at the centre. */ mark?: boolean; /** How far the haze reaches, as a multiple of size. The default needs a lot of room; a scroll view or any parent that clips needs a smaller one. */ reach?: number }
 
 /**
  * Q's mark: a sphere of light hovering over a soft pool of its own glow. Decorative, so screen readers skip it.
  * The haze reaches well past `size`, so leave room around it and never clip it.
  */
-export function Orb({ size, theme = THEMES.q, style, live = true, mark = true }: Props) {
+export function Orb({ size, theme = THEMES.q, style, live = true, mark = true, reach = 2.5 }: Props) {
   const still = useReduceMotion();
   const breath = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -84,7 +84,7 @@ export function Orb({ size, theme = THEMES.q, style, live = true, mark = true }:
   }, [still, live, breath]);
 
   const L = orbLook(theme);
-  const hazeSize = size * 2.5, floorW = size * 1.15, floorH = size * 0.26;
+  const hazeSize = size * reach, floorW = size * 1.15, floorH = size * 0.26;
   const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] });
   const glow = breath.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] });
   return (
