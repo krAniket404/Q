@@ -39,7 +39,7 @@ describe('planning cycle', () => {
     expect(risk).toBeTruthy();
     expect(risk.at).toBeGreaterThan(NOW.getTime());
     expect(risk.title.length).toBeGreaterThan(5);
-    expect(risk.body).toMatch(/₹/);
+    expect(risk.title).toMatch(/₹/);
     expect(risk.reason).toMatch(/last \d+ days/);
     expect(await loadPlan(f.deps)).toHaveLength(plan.length);   // saved, so the settings screen can show it
     expect(f.native.ensureChannels).toHaveBeenCalled();
@@ -124,7 +124,7 @@ describe('helpers', () => {
   test('budget status per category', () => {
     const t = [{ type: 'debit', amount: 1700, date: NOW, category: 'Shopping' }, { type: 'debit', amount: 300, date: new Date(2026, 8, 3), category: 'Shopping' }, { type: 'credit', amount: 9999, date: NOW, category: 'Shopping' }] as any;
     const b = budgetStatuses(t, { Shopping: 2000, Food: 0 }, NOW);
-    expect(b).toEqual([{ category: 'Shopping', limit: 2000, spent: 1700, daysLeft: 10 }]);
+    expect(b).toEqual([{ category: 'Shopping', limit: 2000, spent: 1700, daysLeft: 11 }]);
   });
   test('permission is requested once, and only when there is something to send', async () => {
     const f = fake();

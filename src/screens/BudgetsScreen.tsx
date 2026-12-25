@@ -85,7 +85,7 @@ export default function BudgetsScreen({ transactions, theme }: Props) {
   const totalSpent = Object.values(spent).reduce((a, b) => a + b, 0);
   const monthName = now.toLocaleString('default', { month: 'long' });
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const daysLeft = Math.max(daysInMonth - now.getDate(), 1);
+  const daysLeft = Math.max(daysInMonth - now.getDate() + 1, 1);   // today still counts: you can spend today
 
   const updateBudget = (cat: string, value: string) => {
     setBudgets(prev => ({ ...prev, [cat]: parseInt(value) || 0 }));

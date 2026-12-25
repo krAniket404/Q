@@ -43,7 +43,7 @@ export default function PaceHero({ totalBudget, totalSpent, daysLeft, daysInMont
       <View style={styles.foot}>
         <Text style={cap}>{LABEL[state]}</Text>
         <Text style={cap}>{Math.round(frac * 100)}% used</Text>
-        <Text style={cap}>Day {Math.max(daysInMonth - daysLeft, 1)} of {daysInMonth}</Text>
+        <Text style={cap}>Day {Math.max(daysInMonth - daysLeft + 1, 1)} of {daysInMonth}</Text>
       </View>
     </Card>
   );

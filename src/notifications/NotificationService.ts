@@ -43,7 +43,7 @@ export function budgetStatuses(transactions: ParsedTransaction[], limits: { [cat
     if (t.type === 'debit' && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) { const c = t.category || 'Other'; spent[c] = (spent[c] || 0) + t.amount; }
   });
   const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const daysLeft = Math.max(dim - now.getDate(), 1);
+  const daysLeft = Math.max(dim - now.getDate() + 1, 1);
   return Object.entries(limits || {}).filter(([, l]) => typeof l === 'number' && l > 0).map(([category, limit]) => ({ category, limit, spent: spent[category] || 0, daysLeft }));
 }
 
@@ -219,7 +219,7 @@ export async function maybeLiveNudge(transactions: ParsedTransaction[], labels: 
   if (r.level !== 'high' || r.reasons.length === 0) { return false; }
   lastLiveNudge = now.getTime();
   try {
-    const shown = await d.native.showNow('A good moment to pause', `${r.reasons[0]} If another purchase is coming, wait 10 minutes and see if you still want it.`);
+    const shown = await d.native.showNow('Hold on for ten minutes', `${r.reasons[0]} Tap to check in before the next one.`);
     if (shown) {
       const rec: NudgeRecord = { id: `live:${now.getTime()}`, at: now.getTime(), kind: 'live', features: r.parts ? { ...r.parts, index: r.index } : undefined };
       await d.storage.save(KEYS.nudges, JSON.stringify(appendNudge(await loadNudgeLog(d), rec)));
